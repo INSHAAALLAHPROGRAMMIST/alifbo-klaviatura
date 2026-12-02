@@ -3,6 +3,7 @@
 Tizim klaviaturasi (`InputMethodService`): Telegram'da, brauzerda, SMS'da — har qanday ilovada işlaydi.
 Ilova nomi «Söz»; ichki identifikator (`uz.alifbo.klaviatura`) va repo nomi özgarmagan, şuning uçun
 yangi versiyalar avvalgisining ustidan örnatilaveradi.
+Loyiha [UzNewAlphabet](https://github.com/Yagafarov/UzNewAlphabet) dasturidan ilhomlangan ([pastga qarang](#ilhom-manbasi)).
 
 **Qisqaça**
 
@@ -11,7 +12,7 @@ yangi versiyalar avvalgisining ustidan örnatilaveradi.
 - Nusxalar tarixi (bufer), tarjima ilovasiga uzatiş, emoji
 - **INTERNET ruxsati yöq**: klaviatura tarmoqqa umuman ulanmaydi
 
-**Mundariça:** [Alifbo](#alifbo) · [Maketlar](#maketlar) · [Söz tahmini](#söz-tahmini-va-oflayn-modellar) · [Tuzatiş](#tuzatiş) · [Tiniş va probel](#tiniş-probel-va-katta-harf) · [Bufer](#bufer-nusxalar-tarixi) · [Tarjima](#tarjima) · [Emoji](#emoji) · [Maxfiylik](#maxfiylik-va-xavfsizlik) · [Qurişi](#qurişi) · [Bosqiçlar](#bosqiçlar)
+**Mundariça:** [Alifbo](#alifbo) · [Maketlar](#maketlar) · [Söz tahmini](#söz-tahmini-va-oflayn-modellar) · [Tuzatiş](#tuzatiş) · [Tiniş va probel](#tiniş-probel-va-katta-harf) · [Bufer](#bufer-nusxalar-tarixi) · [Tarjima](#tarjima) · [Emoji](#emoji) · [Maxfiylik](#maxfiylik-va-xavfsizlik) · [Qurişi](#qurişi) · [Ilhom manbasi](#ilhom-manbasi) · [Bosqiçlar](#bosqiçlar)
 
 ## Alifbo
 
@@ -180,6 +181,10 @@ Rasmlar telefonning özidagi emoji şrifti bilan çiziladi. Emoji Unicode belgis
 Kompyuterga heç nima örnatilmaydi: GitHub Actions (`.github/workflows/build.yml`) testlarni işlatadi,
 imzolangan APK yig'adi va artefakt sifatida beradi. Imzo kaliti repoda emas, GitHub sirlarida
 (`KEYSTORE_B64`, `KEYSTORE_PASSWORD`); nusxasi kompyuterda `klaviatura-kalit` papkasida.
+
+## Ilhom manbasi
+
+Söz [UzNewAlphabet (UzAlphabet)](https://github.com/Yagafarov/UzNewAlphabet) loyihasidan ilhomlangan: bu Windows uçun kiçik dastur bölib, `o'`, `g'`, `sh`, `ch` ni `ö`, `ğ`, `ş`, `ç` ga almaştiradi. Muallif uni biroz amalda qöllab körgaç, yangi alifboni Android'da ham şunday qulay yozişni istadi va özining klaviaturasini yaratdi. Söz Android uçun alohida yozilgan, tizim klaviaturasi bölgan dastur.
 
 ## Bosqiçlar
 

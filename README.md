@@ -4,6 +4,15 @@ Tizim klaviaturasi (`InputMethodService`): Telegram'da, brauzerda, SMS'da — ha
 Ilova nomi «Söz»; ichki identifikator (`uz.alifbo.klaviatura`) va repo nomi özgarmagan, şuning uçun
 yangi versiyalar avvalgisining ustidan örnatilaveradi.
 
+**Qisqaça**
+
+- Yangi özbek alifbosi (`Ö Ğ Ş Ç`, tutuq belgisi), QWERTY'dan tashqari özbekça tezkor va bir qöllik maketlar
+- Oflayn söz tahmini, tuzatiş, tinişdan keyin probel va katta harf
+- Nusxalar tarixi (bufer), tarjima ilovasiga uzatiş, emoji
+- **INTERNET ruxsati yöq**: klaviatura tarmoqqa umuman ulanmaydi
+
+**Mundariça:** [Alifbo](#alifbo) · [Maketlar](#maketlar) · [Söz tahmini](#söz-tahmini-va-oflayn-modellar) · [Tuzatiş](#tuzatiş) · [Tiniş va probel](#tiniş-probel-va-katta-harf) · [Bufer](#bufer-nusxalar-tarixi) · [Tarjima](#tarjima) · [Emoji](#emoji) · [Maxfiylik](#maxfiylik-va-xavfsizlik) · [Qurişi](#qurişi) · [Bosqiçlar](#bosqiçlar)
+
 ## Alifbo
 
 Maket 2026-yil 21-oktyabrda imzolangan **O'RQ-1184-son** qonundagi alifboga asoslangan:
@@ -29,6 +38,7 @@ Katta harf `Locale.ROOT` bilan: `i → I` (turkcha `İ` emas).
 
 Hamma tillarda: yuqori qatordagi harfni uzoq bosiş — raqam; `?123` va `=\<` sahifalarida
 `! " # $ % & ' ( ) * + , - . / : ; < = > ? @ [ \ ] ^ _ ` { | } ~` va `« » “ ” – — € £ ¥ ₽ ₸ № °`.
+
 ### Tezkor maket (özbek tiliga optimallaştirilgan)
 
 Sozlamalarda QWERTY örniga tanlanadi. `tools/optimize-layout.mjs` hisoblagan: harf va harf
@@ -73,53 +83,7 @@ Har qanday tugmani yuqoriga sürish — uning birinçi qö'şimça belgisi (yaş
 Probelni yonga sürish yoki globusni bosiş — tilni almaştiradi; globus içida emoji ham bor:
 globusni yuqoriga sürish — emoji paneli, uzoq bosiş — emoji va til tanlagiç.
 
-## Bufer (nusxalar tarixi)
-
-Nusxa olingan har bir matn telefonda saqlanadi (`files/clipboard.txt`): eng yangisi tepada,
-eskilari turaveradi (qadalmaganlardan oxirgi 100 tasi, qadalganlari çeksiz). Tahmin qatoridagi 📋
-tugmasi panelni oçadi: bosiş — yoziladi, ☆ — qadab qö'yiş, ✕ — öçiriş, «Tozalaş» — qadalmaganlarni
-öçiriş. Yangi nusxa 15 daqiqa davomida maydonga yozişdan oldin qatorda taklif qilinadi.
-Parol menejerlari `IS_SENSITIVE` deb belgilagan nusxalar saqlanmaydi, parol maydonlarida taklif yöq.
-
-## Tarjima
-
-Klaviaturaning özi internetga ulanmaydi (INTERNET ruxsati yöq). «A文» tugmasi belgilangan matnni
-(yoki maydondagi butun matnni) Android'ning `PROCESS_TEXT` yöli bilan telefondagi tarjima ilovasiga
-(avvalo Google Tarjimon, keyin Yandex, DeepL) uzatadi; ilova tarjimani qaytarsa, matn örniga
-qö'yiladi. Qaytarmasa, tarjimani nusxalash kifoya — bufer uni ilib oladi va qatorda taklif qiladi.
-
-## Tuzatiş
-
-Yozilgan söz lug'atda bölmasa, tuzatilgan şakli tahmin qatorining örtasida çiqadi. Yangi alifbo
-harflariga oid xatolar (`sh → ş`, `oʼ/o'/o\` → ö`, `gʼ → ğ`, `s → ş`, `o → ö`, `g → ğ`) eng yuqori
-ustunlikda, keyin oddiy xatolar (bitta harf tuşgan, ortiqça, almaşgan yoki örni almaşgan).
-Avtomatik tuzatiş yoniq bölsa, probel yoki tinish belgisi bosilganda söz almaştiriladi
-(tuzatiş urğu rangida körsatiladi); darhol orqaga öçiriş — asl söz qaytadi va endi tuzatilmaydi.
-
-## Tiniş, probel va katta harf
-
-- Söz ortidan `. , ! ? ; : …` qöyilsa, probel özi qöyiladi; ortidan yana probel bosilsa, ikkinçisi
-  qöşilmaydi. Raqamlarda (`3.14`, `1,5`, `10:30`), email va havolalarda, `h.k.` kabi qisqartmalarda
-  probel qöyilmaydi.
-- Tinişdan keyin yana tiniş yoki yopuvçi belgi bosilsa, probel uning ortiga ötadi: `Nima?!`, `Hmm...`,
-  `«Salom.»`. Söz ortidan probel bosilib, darhol `. , ! ?` bosilsa, belgi probel oldiga köçadi
-  (`söz ,` → `söz, `); taklif tanlangaçdagi probel ham şunday.
-- Probel tez ikki marta bosilsa — nuqta va probel. Enter bosilsa, oxirdagi avtomatik probel olinadi.
-- Gap tugagaç (`. ! ?` va probel), yangi qatorda va maydon boşida birinçi harf katta. Ilova bu bayroqni
-  (`CAP_SENTENCES`) unutgan köp qatorli maydonlarda ham; bir qatorli bayroqsiz maydonlarda (login, qidiruv) kiçik.
-- Belgilar sahifasida (`?123`) belgi yozilib, probel yoki Enter bosilsa — harflarga qaytiladi.
-- Inglizçada yolğiz `i` (va `i'm`, `i'll`, `i've`, `i'd`) avtomatik tuzatişda `I` bölib qöyiladi.
-- Hammasi sozlamalarning «Yoziş» bölimida öçiriladi. Mantiq `Spacing.kt` da, testlari `SpacingTest.kt` da.
-
-## Xavfsizlik
-
-- `AndroidManifest.xml`'da **heç qanday** `uses-permission` yöq (INTERNET ham). Tayyor APK'da faqat
-  androidx qö'shadigan ichki `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` çiqadi: u ilovaning özi uçun,
-  foydalanuvchidan heç narsa söramaydi va tarmoqqa aloqasi yöq.
-  CI har yig'işda `aapt2 dump permissions` bilan tekşiradi va INTERNET çiqsa to'xtaydi.
-- `allowBackup=false`; sozlamalar faqat ilovaning özida (SharedPreferences).
-
-## Söz tahmini
+## Söz tahmini va oflayn modellar
 
 Klaviatura tepasidagi qatorda 3 ta taklif: eng yaxşisi o'rtada. Yozilayotgan sözni tugatadi,
 söz tugagaç keyingisini taklif qiladi. Hammasi oflayn:
@@ -159,11 +123,57 @@ node tools/build-model.mjs --lang uzc --in tools/seed/uz.txt --out app/src/main/
 node tools/query-model.mjs app/src/main/assets/lm_uz.bin --check --next men --prefix yax
 ```
 
+## Tuzatiş
+
+Yozilgan söz lug'atda bölmasa, tuzatilgan şakli tahmin qatorining örtasida çiqadi. Yangi alifbo
+harflariga oid xatolar (`sh → ş`, `oʼ/o'/o\` → ö`, `gʼ → ğ`, `s → ş`, `o → ö`, `g → ğ`) eng yuqori
+ustunlikda, keyin oddiy xatolar (bitta harf tuşgan, ortiqça, almaşgan yoki örni almaşgan).
+Avtomatik tuzatiş yoniq bölsa, probel yoki tinish belgisi bosilganda söz almaştiriladi
+(tuzatiş urğu rangida körsatiladi); darhol orqaga öçiriş — asl söz qaytadi va endi tuzatilmaydi.
+
+## Tiniş, probel va katta harf
+
+- Söz ortidan `. , ! ? ; : …` qöyilsa, probel özi qöyiladi; ortidan yana probel bosilsa, ikkinçisi
+  qöşilmaydi. Raqamlarda (`3.14`, `1,5`, `10:30`), email va havolalarda, `h.k.` kabi qisqartmalarda
+  probel qöyilmaydi.
+- Tinişdan keyin yana tiniş yoki yopuvçi belgi bosilsa, probel uning ortiga ötadi: `Nima?!`, `Hmm...`,
+  `«Salom.»`. Söz ortidan probel bosilib, darhol `. , ! ?` bosilsa, belgi probel oldiga köçadi
+  (`söz ,` → `söz, `); taklif tanlangaçdagi probel ham şunday.
+- Probel tez ikki marta bosilsa — nuqta va probel. Enter bosilsa, oxirdagi avtomatik probel olinadi.
+- Gap tugagaç (`. ! ?` va probel), yangi qatorda va maydon boşida birinçi harf katta. Ilova bu bayroqni
+  (`CAP_SENTENCES`) unutgan köp qatorli maydonlarda ham; bir qatorli bayroqsiz maydonlarda (login, qidiruv) kiçik.
+- Belgilar sahifasida (`?123`) belgi yozilib, probel yoki Enter bosilsa — harflarga qaytiladi.
+- Inglizçada yolğiz `i` (va `i'm`, `i'll`, `i've`, `i'd`) avtomatik tuzatişda `I` bölib qöyiladi.
+- Hammasi sozlamalarning «Yoziş» bölimida öçiriladi. Mantiq `Spacing.kt` da, testlari `SpacingTest.kt` da.
+
+## Bufer (nusxalar tarixi)
+
+Nusxa olingan har bir matn telefonda saqlanadi (`files/clipboard.txt`): eng yangisi tepada,
+eskilari turaveradi (qadalmaganlardan oxirgi 100 tasi, qadalganlari çeksiz). Tahmin qatoridagi 📋
+tugmasi panelni oçadi: bosiş — yoziladi, ☆ — qadab qö'yiş, ✕ — öçiriş, «Tozalaş» — qadalmaganlarni
+öçiriş. Yangi nusxa 15 daqiqa davomida maydonga yozişdan oldin qatorda taklif qilinadi.
+Parol menejerlari `IS_SENSITIVE` deb belgilagan nusxalar saqlanmaydi, parol maydonlarida taklif yöq.
+
+## Tarjima
+
+Klaviaturaning özi internetga ulanmaydi (INTERNET ruxsati yöq). «A文» tugmasi belgilangan matnni
+(yoki maydondagi butun matnni) Android'ning `PROCESS_TEXT` yöli bilan telefondagi tarjima ilovasiga
+(avvalo Google Tarjimon, keyin Yandex, DeepL) uzatadi; ilova tarjimani qaytarsa, matn örniga
+qö'yiladi. Qaytarmasa, tarjimani nusxalash kifoya — bufer uni ilib oladi va qatorda taklif qiladi.
+
 ## Emoji
 
 `androidx.emoji2:emoji2-emojipicker` (rasmiy, Apache 2.0): toifalar, so'nggilar, teri ranglari.
 Rasmlar telefonning özidagi emoji şrifti bilan çiziladi. Emoji Unicode belgisi sifatida kiritiladi,
 şuning uçun Telegram'da çatda ko'rinişi Telegram'ning özi tanlagan emoji to'plamiga bog'liq.
+
+## Maxfiylik va xavfsizlik
+
+- `AndroidManifest.xml`'da **heç qanday** `uses-permission` yöq (INTERNET ham). Tayyor APK'da faqat
+  androidx qö'shadigan ichki `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` çiqadi: u ilovaning özi uçun,
+  foydalanuvchidan heç narsa söramaydi va tarmoqqa aloqasi yöq.
+  CI har yig'işda `aapt2 dump permissions` bilan tekşiradi va INTERNET çiqsa to'xtaydi.
+- `allowBackup=false`; sozlamalar faqat ilovaning özida (SharedPreferences).
 
 ## Qurişi
 

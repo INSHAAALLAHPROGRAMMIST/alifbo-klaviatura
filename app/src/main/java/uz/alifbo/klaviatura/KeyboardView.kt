@@ -332,6 +332,9 @@ class KeyboardView(context: Context) : View(context) {
 
     private var clearRect: RectF? = null
 
+    /** Sinov uçun: ⓧ tugmasi chegarasi (körinmasa — null), shu ko'rinish koordinatalarida. */
+    internal val clearBounds: RectF? get() = clearRect?.let { RectF(it) }
+
     private fun showClear(cell: Cell) {
         val ov = overlay ?: return
         val d = dp(48f)

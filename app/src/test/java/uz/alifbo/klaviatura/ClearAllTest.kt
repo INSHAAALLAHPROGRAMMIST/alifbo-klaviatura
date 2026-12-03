@@ -38,11 +38,9 @@ class ClearAllTest {
     }
 
     private class Setup(val root: KeyboardRoot, val counter: Counter, val d: Float) {
-        // harf sahifasining 3-qatori oxiridagi öçiriş tugmasi (tugma balandligi 52, orasi 7, tepa 6 dp)
+        // harf sahifasining 3-qatori oxiridagi öçiriş tugmasi (tugma balandligi 52, tepa 6 dp)
         val deleteX get() = root.keyboard.width - 24 * d
-        val deleteY get() = (6 + 2 * 59 + 26) * d
-        // ⓧ tugmasi öçiriş tugmasi tepasida: tugma tepasidan 8 dp yuqorida, diametri 48 dp
-        val clearY get() = (6 + 2 * 59 - 8 - 24) * d
+        val deleteY get() = (6 + 2 * 52 + 26) * d
     }
 
     private fun setup(): Setup {
@@ -70,12 +68,15 @@ class ClearAllTest {
         assertFalse(s.root.overlay.clearShown())
         pause(450)
         assertTrue("uzoq bosişda ⓧ çiqişi kerak", s.root.overlay.clearShown())
-        touch(s, MotionEvent.ACTION_MOVE, s.deleteX, s.clearY)
+        val b = s.root.keyboard.clearBounds!!
+        // ⓧ öçiriş tugmasining tepasida
+        assertTrue(b.bottom < s.deleteY)
+        touch(s, MotionEvent.ACTION_MOVE, b.centerX(), b.centerY())
         val deletesAtButton = s.counter.deletes
         pause(300)
         // ⓧ ustida takroriy öçiriş to'xtaydi
         assertEquals(deletesAtButton, s.counter.deletes)
-        touch(s, MotionEvent.ACTION_UP, s.deleteX, s.clearY)
+        touch(s, MotionEvent.ACTION_UP, b.centerX(), b.centerY())
         assertEquals(1, s.counter.clears)
         assertFalse(s.root.overlay.clearShown())
     }

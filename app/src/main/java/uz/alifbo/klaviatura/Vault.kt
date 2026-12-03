@@ -166,7 +166,7 @@ object VaultCrypto {
         false
     }
 
-    /** RSA juftligini yaratadi (bir marta). Telefon qulfi bo'lmasa — [NoScreenLock]. */
+    /** RSA juftligini tayyorlaydi (bir marta). Telefon qulfi bo'lmasa — [NoScreenLock]. */
     fun ensureKeys(ctx: Context) {
         if (hasKeys()) return
         if (!isDeviceSecure(ctx)) throw NoScreenLock()

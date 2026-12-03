@@ -59,7 +59,7 @@ class ClearAllTest {
         s.root.keyboard.dispatchTouchEvent(MotionEvent.obtain(now, now, action, x, y, 0))
     }
 
-    private fun wait(ms: Long) = ShadowLooper.idleMainLooper(ms, TimeUnit.MILLISECONDS)
+    private fun pause(ms: Long) = ShadowLooper.idleMainLooper(ms, TimeUnit.MILLISECONDS)
 
     @Test
     fun bosibTurilsaChiqadiVaSurilibQoyilsaHammasiOchadi() {
@@ -68,11 +68,11 @@ class ClearAllTest {
         // darrov bitta belgi öçadi, tugma hali çiqmaydi
         assertEquals(1, s.counter.deletes)
         assertFalse(s.root.overlay.clearShown())
-        wait(450)
+        pause(450)
         assertTrue("uzoq bosişda ⓧ çiqişi kerak", s.root.overlay.clearShown())
         touch(s, MotionEvent.ACTION_MOVE, s.deleteX, s.clearY)
         val deletesAtButton = s.counter.deletes
-        wait(300)
+        pause(300)
         // ⓧ ustida takroriy öçiriş to'xtaydi
         assertEquals(deletesAtButton, s.counter.deletes)
         touch(s, MotionEvent.ACTION_UP, s.deleteX, s.clearY)
@@ -85,7 +85,7 @@ class ClearAllTest {
         val s = setup()
         touch(s, MotionEvent.ACTION_DOWN, s.deleteX, s.deleteY)
         touch(s, MotionEvent.ACTION_UP, s.deleteX, s.deleteY)
-        wait(600)
+        pause(600)
         assertEquals(1, s.counter.deletes)
         assertEquals(0, s.counter.clears)
         assertFalse(s.root.overlay.clearShown())
@@ -95,7 +95,7 @@ class ClearAllTest {
     fun tugmaningOzidaQoyibYuborilsaOchirmaydi() {
         val s = setup()
         touch(s, MotionEvent.ACTION_DOWN, s.deleteX, s.deleteY)
-        wait(450)
+        pause(450)
         assertTrue(s.root.overlay.clearShown())
         touch(s, MotionEvent.ACTION_UP, s.deleteX, s.deleteY)
         assertEquals(0, s.counter.clears)

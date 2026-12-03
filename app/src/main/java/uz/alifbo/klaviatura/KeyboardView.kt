@@ -107,10 +107,12 @@ class KeyboardView(context: Context) : View(context) {
     private val ptrs = SparseArray<Ptr>()
     private val ui = Handler(Looper.getMainLooper())
 
-    private val padSide = dp(3f)
+    private val padSide = dp(2f)
     private val padTop = dp(6f)
     private val padBottom = dp(6f)
-    private val gapX = dp(5f)
+
+    /** Tugmalar orasi tugma enidan: tor qatorlarda (kirill, 12 ustun) kiçik, kengida (10 ustun) kattaroq: 3 … 4,5 dp. */
+    private var gapX = dp(4f)
     private val gapY = dp(7f)
 
     private val keyPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -149,6 +151,8 @@ class KeyboardView(context: Context) : View(context) {
         cells.clear()
         if (width <= 0) return
         val unit = (width - 2 * padSide) / layout.total
+        // teginiş maydoni (cell) oraliqsiz tutaş qoladi: oraliq faqat körinişda, bosiş aniqligiga ta'sir qilmaydi
+        gapX = (unit * 0.11f).coerceIn(dp(3f), dp(4.5f))
         layout.rows.forEachIndexed { r, row ->
             var x = padSide
             val top = padTop + r * keyHeightPx
@@ -218,18 +222,20 @@ class KeyboardView(context: Context) : View(context) {
 
         // tugma ostidagi yupqa soya: bosilganda tugma unga "cho'kadi"
         body.set(c.inner)
+        // sozlamadagi radius ~36 dp enli tugma uçun; tor tugmada (kirill) mutanosib kiçrayadi: "tabletka" bölmasin
+        val cr = cornerPx * (body.width() / dp(36f)).coerceIn(0.5f, 1f)
         if (pressed) {
             body.offset(0f, shadowDepth * 0.8f)
         } else {
             shadowRect.set(c.inner)
             shadowRect.offset(0f, shadowDepth)
             keyPaint.color = ColorUtils.blendARGB(theme.background, Color.BLACK, if (theme.isDark) 0.55f else 0.17f)
-            canvas.drawRoundRect(shadowRect, cornerPx, cornerPx, keyPaint)
+            canvas.drawRoundRect(shadowRect, cr, cr, keyPaint)
         }
         keyPaint.color = if (pressed) {
             if (k.kind == Kind.ENTER) ColorUtils.blendARGB(theme.accent, Color.BLACK, 0.2f) else theme.keyPressed
         } else base
-        canvas.drawRoundRect(body, cornerPx, cornerPx, keyPaint)
+        canvas.drawRoundRect(body, cr, cr, keyPaint)
 
         val fg = when {
             k.kind == Kind.ENTER -> theme.accentText
@@ -243,7 +249,11 @@ class KeyboardView(context: Context) : View(context) {
         iconPaint.color = fg
 
         when (k.kind) {
-            Kind.CHAR -> drawLabel(canvas, labelFor(k), body, fg, keyHeightPx * 0.42f * textScale, faceRegular)
+            // hamma harf bir ölçamda: tor tugmada ham Ш Щ Ж kiçrayib ketmasin (uçun enga qarab chegaralanadi)
+            Kind.CHAR -> drawLabel(
+                canvas, labelFor(k), body, fg,
+                minOf(keyHeightPx * 0.42f * textScale, body.width() * 0.82f), faceRegular,
+            )
             Kind.TO_SYM1, Kind.TO_SYM2, Kind.TO_LETTERS ->
                 drawLabel(canvas, k.label, body, fg, keyHeightPx * 0.27f * textScale, faceMedium)
             Kind.SPACE -> drawSpace(canvas, body)
@@ -264,21 +274,22 @@ class KeyboardView(context: Context) : View(context) {
 
         // yashirin harf (s ichidagi ş va h.k.) har doim burchakda ko'rinadi
         if (k.kind == Kind.CHAR && k.hint.isNotEmpty()) {
-            textPaint.color = theme.hint
+            // yashirin harf: raqamdan kattaroq va aniqroq — «uzoq bosilsa ş çiqadi» raqamdan farq qilsin
+            textPaint.color = ColorUtils.setAlphaComponent(theme.hint, 215)
             textPaint.typeface = faceMedium
-            textPaint.textSize = keyHeightPx * 0.22f * textScale
+            textPaint.textSize = keyHeightPx * 0.2f * textScale
             val h = if (casing && shift != Shift.OFF) k.hint.upperUz() else k.hint
-            canvas.drawText(h, body.right - dp(7f), body.top + textPaint.textSize + dp(1f), textPaint)
+            canvas.drawText(h, body.right - dp(6f), body.top + textPaint.textSize + dp(2.5f), textPaint)
         }
         if (showHints && !hasNumberRow && k.kind == Kind.CHAR && c.row == 0) {
             val d = k.popup.firstOrNull { it.length == 1 && it[0].isDigit() }
             if (d != null) {
-                textPaint.color = theme.hint
+                textPaint.color = ColorUtils.setAlphaComponent(theme.hint, 150)
                 textPaint.typeface = faceRegular
-                textPaint.textSize = keyHeightPx * 0.2f * textScale
+                textPaint.textSize = keyHeightPx * 0.17f * textScale
                 // yashirin harf o'ng burchakni egallagan bo'lsa, raqam chap burchakda
-                val x = if (k.hint.isNotEmpty()) body.left + dp(7f) else body.right - dp(6f)
-                canvas.drawText(d, x, body.top + textPaint.textSize + dp(1f), textPaint)
+                val x = if (k.hint.isNotEmpty()) body.left + dp(6f) else body.right - dp(6f)
+                canvas.drawText(d, x, body.top + textPaint.textSize + dp(2.5f), textPaint)
             }
         }
     }
@@ -301,7 +312,7 @@ class KeyboardView(context: Context) : View(context) {
         textPaint.color = color
         textPaint.typeface = face
         textPaint.textSize = size
-        val avail = r.width() - dp(6f)
+        val avail = r.width() - dp(3f)
         val w = textPaint.measureText(text)
         if (w > avail && w > 0f) textPaint.textSize = size * avail / w
         val fm = textPaint.fontMetrics

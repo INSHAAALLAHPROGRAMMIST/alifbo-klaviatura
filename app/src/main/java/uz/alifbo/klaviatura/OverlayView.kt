@@ -125,7 +125,7 @@ class OverlayView(context: Context) : View(context) {
         shadow.color = shadowColor()
         canvas.drawCircle(r.centerX(), r.centerY() + dp(1.5f), radius, shadow)
         // bosilganda qizil: bu tugma qaytarib bölmaydigan amal
-        fill.color = if (clearActive) 0xFFD93025.toInt() else theme.popup
+        fill.color = if (clearActive) 0xFFE5484D.toInt() else theme.popup
         canvas.drawCircle(r.centerX(), r.centerY(), radius, fill)
         xPaint.color = if (clearActive) 0xFFFFFFFF.toInt() else theme.popupText
         xPaint.strokeWidth = dp(2.4f)

@@ -139,7 +139,7 @@ class TranslateBar(context: Context) : LinearLayout(context) {
         langBox.orientation = HORIZONTAL
         langBox.gravity = Gravity.CENTER_VERTICAL
         langBox.addView(source, LayoutParams(dpi(34f), LayoutParams.MATCH_PARENT))
-        langBox.addView(swap, LayoutParams(dpi(24f), LayoutParams.MATCH_PARENT))
+        langBox.addView(swap, LayoutParams(dpi(28f), LayoutParams.MATCH_PARENT))
         langBox.addView(target, LayoutParams(dpi(34f), LayoutParams.MATCH_PARENT))
         addView(langBox, LayoutParams(LayoutParams.WRAP_CONTENT, dpi(34f)))
 
@@ -150,13 +150,13 @@ class TranslateBar(context: Context) : LinearLayout(context) {
             marginStart = dpi(6f)
             marginEnd = dpi(2f)
         })
-        addView(paste, LayoutParams(dpi(36f), dpi(HEIGHT_DP)))
+        addView(paste, LayoutParams(dpi(40f), dpi(HEIGHT_DP)))
         addView(send, LayoutParams(dpi(44f), dpi(HEIGHT_DP)))
         close.text = "✕"
         close.textSize = 15f
         close.gravity = Gravity.CENTER
         close.setOnClickListener { trHandler?.onTrClose() }
-        addView(close, LayoutParams(dpi(32f), dpi(HEIGHT_DP)))
+        addView(close, LayoutParams(dpi(40f), dpi(HEIGHT_DP)))
         render(state)
     }
 

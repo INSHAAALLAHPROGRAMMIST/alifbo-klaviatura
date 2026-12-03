@@ -187,21 +187,15 @@ class KeyboardRoot(context: Context, listener: KeyboardListener) : FrameLayout(c
     }
 
     /** Til tanlaş paneli klaviatura o'rnida (bir xil balandlikda). */
-    fun showTrLangs(
-        sources: List<Lang>,
-        sourceIdx: Int,
-        targetCode: String,
-        onSource: (Int) -> Unit,
-        onTarget: (String) -> Unit,
-    ) {
+    fun showTrLangs(targetCode: String, onTarget: (String) -> Unit) {
         val h = panelHeight()
         emoji?.visibility = View.GONE
         clipboard?.visibility = View.GONE
         vault?.visibility = View.GONE
-        val panel = trLangs ?: TrLangPanel(context, { hideTrLangs() }, { onSource(it) }, { onTarget(it) }).also { trLangs = it }
+        val panel = trLangs ?: TrLangPanel(context, { hideTrLangs() }, { onTarget(it) }).also { trLangs = it }
         place(panel, h)
         panel.applyTheme(theme)
-        panel.setState(sources, sourceIdx, targetCode)
+        panel.setState(targetCode)
         panel.visibility = View.VISIBLE
         keyboard.visibility = View.GONE
     }

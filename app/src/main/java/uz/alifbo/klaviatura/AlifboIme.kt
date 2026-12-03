@@ -91,7 +91,6 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler, Tran
             editorOpen -> fieldBuf
             else -> null
         }
-    private var trFromClip = false
     private var trUndo: TrUndo? = null
 
     /** Matn belgilab ochilgan tarjima: natija belgilangan matn o'rniga yoziladi. */
@@ -317,7 +316,6 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler, Tran
         }
         if (sel.isNotBlank()) trBuf.set(sel)
         trFromSel = sel.isNotBlank()
-        trFromClip = false
         trUndo = null
         trStatus = null
         trError = false
@@ -355,7 +353,13 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler, Tran
         renderEditor()
     }
 
-    private fun trSourceName(): String = if (trFromClip) "Avto" else langs[langIdx].short
+    /** Qatorning chap yozuvi: yozilgan matnniki; matn bösh bölsa — maqsadning qarşisidagisi. */
+    private fun trSourceName(): String = when {
+        prefs.trTarget == Translator.APP -> "Aa"
+        trBuf.text.any { it.isLetter() } -> if (UzScript.isMostlyCyrillic(trBuf.text)) "ЎЗ" else "UZ"
+        prefs.trTarget == "uz" -> "ЎЗ"
+        else -> "UZ"
+    }
 
     /** Ichki matn o'zgardi: eski holat xabari (va qaytariş) endi mos emas. */
     private fun boxChanged() {
@@ -363,7 +367,6 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler, Tran
             trUndo = null
             trStatus = null
             trError = false
-            if (trBuf.isEmpty()) trFromClip = false
         }
         cursorMoved()
     }
@@ -473,7 +476,6 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler, Tran
         // yuborilgandan keyin yozilgan yangi matn saqlanadi
         if (trBuf.text.trim() == original) {
             trBuf.clear()
-            trFromClip = false
         }
         trStatus = "✓ Qöyildi · qaytariş"
         trError = false
@@ -520,47 +522,32 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler, Tran
     }
 
     override fun onTrLangs() {
-        root?.showTrLangs(
-            langs,
-            langIdx,
-            prefs.trTarget,
-            onSource = { i ->
-                root?.hideTrLangs()
-                // manba tili qöldan tanlandi: «Avto» (buferdan aniqlaş) bekor
-                trFromClip = false
-                if (i != langIdx) setLanguage(i) else renderTranslate()
-            },
-            onTarget = { code ->
-                prefs.trTarget = code
-                trUndo = null
-                trStatus = null
-                trError = false
-                root?.hideTrLangs()
-                renderTranslate()
-            },
-        )
+        root?.showTrLangs(prefs.trTarget) { code ->
+            prefs.trTarget = code
+            trUndo = null
+            trStatus = null
+            trError = false
+            root?.hideTrLangs()
+            renderTranslate()
+        }
     }
 
     /** Yozuv yönalişini almaştiradi: lotin ⇄ kirill (klaviatura tili ham mos özgaradi). */
     override fun onTrSwap() {
         val tgt = prefs.trTarget
-        val i = if (tgt == Translator.APP) -1 else langs.indexOf(Lang.byId(tgt))
-        if (i < 0) {
-            trStatus = if (tgt == Translator.APP) {
-                "Almaştiriş faqat özbek yozuvlari orasida"
-            } else {
-                "Bu yozuv klaviaturada yöq: tilni tanlang"
-            }
+        if (tgt == Translator.APP) {
+            trStatus = "Almaştiriş faqat özbek yozuvlari orasida"
             trError = false
             renderTranslate()
             return
         }
         prefs.trTarget = if (tgt == "uz") "uzc" else "uz"
         trUndo = null
-        trFromClip = false
         trStatus = null
         trError = false
-        setLanguage(i)
+        // eski maqsad endi manba: klaviatura ham şu yozuvga ötadi (yoqilgan bolsa)
+        val i = langs.indexOf(if (tgt == "uz") Lang.UZ else Lang.UZC)
+        if (i >= 0) setLanguage(i) else renderTranslate()
     }
 
     override fun onTrPasteClip() {
@@ -619,9 +606,8 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler, Tran
     private fun insertIntoBox(text: String) {
         val own = box ?: return
         val added = own.paste(text)
-        // matnning kamida yarmi qo'yilgan bo'lsa, manba tilini xizmat o'zi aniqlaydi
+        // matnning kamida yarmi qo'yilgan bo'lsa, natija belgilangan matn o'rniga yozilmagan deb olinadi
         if (trMode && added > 0 && added >= own.length - added) {
-            trFromClip = true
             trFromSel = false
         }
         boxChanged()

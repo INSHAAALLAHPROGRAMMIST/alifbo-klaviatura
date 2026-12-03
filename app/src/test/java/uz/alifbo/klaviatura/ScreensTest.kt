@@ -165,7 +165,7 @@ class ScreensTest {
         val trLangs = root(Themes.light, Lang.UZ, suggestions = emptyList())
         trLangs.showTranslate(NoTr)
         save("tarjima_tmp", trLangs, screenW)
-        trLangs.showTrLangs(Lang.entries, 0, "uzc", {}, {})
+        trLangs.showTrLangs("uzc") {}
         save("tarjima_tillar", trLangs, screenW)
         File(outDir, "tarjima_tmp.png").delete()
         val trDone = root(Themes.light, Lang.UZ, suggestions = emptyList())

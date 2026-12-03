@@ -10,20 +10,16 @@ import android.widget.ScrollView
 import android.widget.TextView
 
 /**
- * Yozuv/tarjima maqsadini tanlaş paneli (emoji paneli kabi klaviatura o'rnida, bir xil balandlikda):
- * yuqorida — nima tilda yozilayotgani (klaviatura tili), pastda — qaysi tilga tarjima qilinişi.
- * Katta tugmalar, bir bosişda tanlanadi va panel yopiladi. Panel klaviatura balandligida turadi,
- * shuning uçun oyna kattalaşmaydi.
+ * «A文» qatorining maqsadini tanlaş paneli (emoji paneli kabi klaviatura o'rnida, bir xil balandlikda).
+ * Manba tanlanmaydi: matnning yozuvi özi aniqlanadi. Katta tugmalar, bir bosişda tanlanadi va panel
+ * yopiladi.
  */
 class TrLangPanel(
     context: Context,
     private val onBack: () -> Unit,
-    private val onSource: (Int) -> Unit,
     private val onTarget: (String) -> Unit,
 ) : LinearLayout(context) {
     private var theme: KbTheme = Themes.light
-    private var sources: List<Lang> = emptyList()
-    private var sourceIdx = 0
     private var targetCode = "uz"
 
     private val content = LinearLayout(context).apply { orientation = VERTICAL }
@@ -48,9 +44,7 @@ class TrLangPanel(
         render()
     }
 
-    fun setState(sources: List<Lang>, sourceIdx: Int, targetCode: String) {
-        this.sources = sources
-        this.sourceIdx = sourceIdx
+    fun setState(targetCode: String) {
         this.targetCode = targetCode
         scroll.scrollTo(0, 0)
         render()
@@ -103,18 +97,13 @@ class TrLangPanel(
 
     private fun render() {
         content.removeAllViews()
-        content.addView(label("Nima tilda yozasiz (klaviatura tili)"))
-        content.addView(
-            grid(sources.mapIndexed { i, l -> Triple(l.label, i == sourceIdx) { onSource(i) } }, 4),
-            LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT),
-        )
         content.addView(label("Qaysi yozuvga ötkazilsin"))
         content.addView(
             grid(
                 Translator.targets.map { (code, _) ->
                     Triple(Translator.displayName(code), code == targetCode) { onTarget(code) }
                 },
-                4,
+                3,
             ),
             LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT),
         )

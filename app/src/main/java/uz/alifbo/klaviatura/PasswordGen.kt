@@ -3,7 +3,7 @@ package uz.alifbo.klaviatura
 import java.security.SecureRandom
 import kotlin.math.ln
 
-/** Kuchli parol yaratish va parol kuchini taxminiy baholash. */
+/** Kuchli parol tuzish va parol kuchini taxminiy baholash. */
 object PasswordGen {
     // bir-biriga o'xshash belgilar (0 O, 1 l I) ataylab yo'q: qo'lda ko'chirilganda adashmaslik uchun
     private const val LOWER = "abcdefghijkmnopqrstuvwxyz"

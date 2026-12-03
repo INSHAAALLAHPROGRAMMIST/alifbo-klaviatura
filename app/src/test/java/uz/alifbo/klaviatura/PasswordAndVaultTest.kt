@@ -11,7 +11,7 @@ import org.junit.Test
 class PasswordAndVaultTest {
 
     @Test
-    fun yaratilganParolKuchli() {
+    fun tuzilganParolKuchli() {
         val rnd = SecureRandom()
         repeat(200) {
             val p = PasswordGen.generate(16, rnd)

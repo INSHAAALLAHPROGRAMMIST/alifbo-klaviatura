@@ -93,7 +93,7 @@ object OldSpelling {
      * (variant, almashtirishlar soni); birinchisi — yozilganning o'zi (agar davomi bo'lsa).
      * Kirillda (UZC): у -> ў, к -> қ, г -> ғ, х -> ҳ (bu harflar tugma içiga yaşirilgan: «куп» -> «кўп»).
      */
-    fun variants(prefix: String, exists: (String) -> Boolean, lang: Lang = Lang.UZ): List<Pair<String, Int>> {
+    fun variants(prefix: String, lang: Lang = Lang.UZ, exists: (String) -> Boolean): List<Pair<String, Int>> {
         val out = ArrayList<Pair<String, Int>>()
         val sb = StringBuilder()
 
@@ -207,7 +207,7 @@ class Suggester(
             }
         } else {
             val variants = if (fuzzy && hasHiddenLetters) {
-                OldSpelling.variants(prefix, { hasPrefix(it) }, lang)
+                OldSpelling.variants(prefix, lang) { hasPrefix(it) }
             } else {
                 listOf(prefix to 0)
             }
@@ -287,7 +287,7 @@ class Suggester(
         if (word.length < 2 || isKnownTyped(word)) return emptyList()
         val out = HashMap<String, Correction>()
         if (fuzzy && hasHiddenLetters) {
-            for ((v, subs) in OldSpelling.variants(word, { hasPrefix(it) }, lang)) {
+            for ((v, subs) in OldSpelling.variants(word, lang) { hasPrefix(it) }) {
                 if (subs == 0 || v == word || !isKnown(v)) continue
                 out[v] = Correction(v, 1000.0 + uniOf(v) - SUBSTITUTION_PENALTY * subs, true)
             }

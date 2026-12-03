@@ -293,7 +293,7 @@ class PredictionTest {
     @Test
     fun kirillYashirinHarflar_variantlar() {
         val all = setOf("к", "кў", "кўп", "қ", "қў", "қўл", "ғ", "ғи", "ғиш")
-        fun v(p: String) = OldSpelling.variants(p, { s -> all.any { it.startsWith(s) } }, Lang.UZC).map { it.first }
+        fun v(p: String) = OldSpelling.variants(p, Lang.UZC) { s -> all.any { it.startsWith(s) } }.map { it.first }
         assertEquals(listOf("кўп"), v("куп"))
         assertEquals(listOf("қўл"), v("кул"))
         assertEquals(listOf("ғиш"), v("гиш"))

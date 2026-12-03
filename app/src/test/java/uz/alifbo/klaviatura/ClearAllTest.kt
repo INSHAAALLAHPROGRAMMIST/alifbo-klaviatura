@@ -93,7 +93,7 @@ class ClearAllTest {
         val y = (6 + 3 * 52 + 26) * s.d
         touch(s, MotionEvent.ACTION_DOWN, x, y)
         pause(500)
-        // oyna ekran içida: barmoq eng o'ng çetga surilsa oxirgi band (⚙) tanlanadi
+        // oyna ekran içida: barmoq eng öng çetga surilsa oxirgi band (⚙) tanlanadi
         touch(s, MotionEvent.ACTION_MOVE, s.root.keyboard.width - 2f, y)
         touch(s, MotionEvent.ACTION_UP, s.root.keyboard.width - 2f, y)
         assertEquals(1, s.counter.settings)

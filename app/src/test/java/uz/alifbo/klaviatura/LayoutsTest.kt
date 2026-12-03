@@ -114,6 +114,40 @@ class LayoutsTest {
     }
 
     @Test
+    fun ozbekKiril_maxsusHarflar_yashirin() {
+        val keys = Layouts.letters(Lang.UZC).rows.dropLast(1).flatten().filter { it.kind == Kind.CHAR }
+        // ў қ ғ ҳ alohida tugma emas
+        val special = cp(0x45E, 0x49B, 0x493, 0x4B3)
+        assertTrue(keys.none { it.label in special })
+        // ular у, к, г, х ichida va uzoq bosişda birinçi
+        val expected = mapOf("у" to "ў", "к" to "қ", "г" to "ғ", "х" to "ҳ")
+        for ((base, hidden) in expected) {
+            val k = keys.first { it.label == base }
+            assertEquals(hidden, k.hint)
+            assertEquals(hidden, k.popup.first())
+        }
+        // eng uzun qator 11 tugma (12 emas): tugmalar kengroq
+        assertEquals(11f, Layouts.letters(Lang.UZC).total)
+    }
+
+    @Test
+    fun maxsusHarflar_alohidaTugmada() {
+        val uzc = Layouts.letters(Lang.UZC, separate = true).rows.dropLast(1).flatten().filter { it.kind == Kind.CHAR }
+        assertTrue(uzc.map { it.label }.containsAll(cp(0x45E, 0x49B, 0x493, 0x4B3)))
+        assertTrue(uzc.all { it.hint.isEmpty() })
+        for (variant in listOf(Layouts.UZ_QWERTY, Layouts.UZ_FAST, Layouts.UZ_ONE_HAND)) {
+            val l = Layouts.letters(Lang.UZ, uzVariant = variant, separate = true)
+            val labels = l.rows.dropLast(1).flatten().filter { it.kind == Kind.CHAR }.map { it.label }
+            assertTrue("$variant: $labels", labels.containsAll(cp(0x15F, 0x11F, 0xF6, 0xE7)))
+            assertEquals("takrorlangan harf: $labels", labels.size, labels.toSet().size)
+            assertEquals(29, labels.size)
+            for (row in l.rows) assertEquals(l.total.toDouble(), row.sumOf { it.weight.toDouble() }, 0.02)
+        }
+        // boşqa tillarga ta'sir qilmaydi
+        assertEquals(Layouts.letters(Lang.RU).rows, Layouts.letters(Lang.RU, separate = true).rows)
+    }
+
+    @Test
     fun english_a_dan_z_gacha() {
         val expected = ('a'..'z').map { it.toString() }.toSet()
         val have = primaryLetters(Layouts.letters(Lang.EN)).toSet()

@@ -87,17 +87,39 @@ object Layouts {
             r3 = listOf("я", "ч", "с", "м", "и", "т", "ь", "б", "ю"),
             extra = mapOf("е" to listOf("ё"), "ь" to listOf("ъ")),
         ),
+        // ў қ ғ ҳ — у, к, г, х tugmalari ichida (uzoq bosish yoki yuqoriga surish): qatorlar kengroq
         Lang.UZC to Spec(
+            r1 = listOf("й", "ц", "у", "к", "е", "н", "г", "ш", "з", "х", "ъ"),
+            r2 = listOf("ф", "в", "а", "п", "р", "о", "л", "д", "ж", "э"),
+            r3 = listOf("я", "ч", "с", "м", "и", "т", "б", "ю"),
+            extra = uzcExtra,
+            hidden = mapOf("у" to "ў", "к" to "қ", "г" to "ғ", "х" to "ҳ"),
+        ),
+    )
+
+    private val uzcExtra: Map<String, List<String>>
+        get() = mapOf(
+            "е" to listOf("ё"),
+            "ш" to listOf("щ"),
+            "и" to listOf("ы"),
+            "ъ" to listOf("ь"),
+        )
+
+    /** Sozlamada «alohida tugmada» yoqilganda: o'zbek kirill — ў қ ғ ҳ o'z tugmasida. */
+    private val uzcSeparate: Spec
+        get() = Spec(
             r1 = listOf("й", "ц", "у", "к", "е", "н", "г", "ш", "ў", "з", "х", "ъ"),
             r2 = listOf("ф", "қ", "в", "а", "п", "р", "о", "л", "д", "ж", "э"),
             r3 = listOf("я", "ч", "с", "м", "и", "т", "б", "ю", "ғ", "ҳ"),
-            extra = mapOf(
-                "е" to listOf("ё"),
-                "ш" to listOf("щ"),
-                "и" to listOf("ы"),
-                "ъ" to listOf("ь"),
-            ),
-        ),
+            extra = uzcExtra,
+        )
+
+    /** Lotin maketining yaşirin harflari (ş ğ ö) o'z tugmasiga chiqariladi: ö yuqori qator oxirida, ş ğ o'rta qator oxirida. */
+    private fun separated(spec: Spec): Spec = Spec(
+        r1 = spec.r1 + "ö",
+        r2 = spec.r2 + listOf("ş", "ğ"),
+        r3 = spec.r3,
+        extra = spec.extra,
     )
 
     private const val DIGITS = "1234567890"
@@ -176,12 +198,24 @@ object Layouts {
     const val UZ_FAST = 1
     const val UZ_ONE_HAND = 2
 
-    fun letters(lang: Lang, numberRow: Boolean = false, uzVariant: Int = UZ_QWERTY): KbLayout {
-        val spec = when {
+    /** [separate] — o'zbekçaning maxsus harflari (ö ş ğ; ў қ ғ ҳ) yaşirin emas, alohida tugmada. */
+    fun letters(
+        lang: Lang,
+        numberRow: Boolean = false,
+        uzVariant: Int = UZ_QWERTY,
+        separate: Boolean = false,
+    ): KbLayout {
+        val base = when {
             lang != Lang.UZ -> specs.getValue(lang)
             uzVariant == UZ_FAST -> uzFast
             uzVariant == UZ_ONE_HAND -> uzOneHand
             else -> specs.getValue(lang)
+        }
+        val spec = when {
+            !separate -> base
+            lang == Lang.UZ -> separated(base)
+            lang == Lang.UZC -> uzcSeparate
+            else -> base
         }
         val total = maxOf(spec.r1.size, spec.r2.size, spec.r3.size + 2).toFloat()
         val rows = mutableListOf<List<Key>>()

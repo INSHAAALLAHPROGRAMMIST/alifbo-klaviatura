@@ -257,6 +257,15 @@ class SettingsActivity : Activity() {
         val c = card("Boşqa")
         switchRow(c, "Tebraniş", prefs.haptic) { prefs.haptic = it }
         switchRow(c, "Tugma tovuşi", prefs.sound) { prefs.sound = it }
+        switchRow(c, "Maxsus harflar alohida tugmada (ö ş ğ · ў қ ғ ҳ)", prefs.separateLetters) { prefs.separateLetters = it }
+        c.addView(
+            label(
+                "Öçiq bölsa: ş s içida, ğ g içida, ö o içida; kirillda ў у, қ к, ғ г, ҳ х içida " +
+                    "(bosib turing yoki yuqoriga suring). «Eski yozuvdan yordam» yoqiq bölsa, «куп» yozsangiz «кўп» taklif qilinadi.",
+                13f,
+                muted,
+            ),
+        )
         switchRow(c, "Raqam qatori", prefs.numberRow) { prefs.numberRow = it }
         switchRow(c, "Tugmalarda raqam körsatkiçi", prefs.showHints) { prefs.showHints = it }
     }
@@ -293,7 +302,8 @@ class SettingsActivity : Activity() {
         c.addView(
             label(
                 "Yangi alifboga könikkunça: «s» yozsangiz «ş» bilan boşlanadigan sözlar ham taklif qilinadi " +
-                    "(o → ö, g → ğ ham), eski odat bilan yozilgan sh, oʼ, gʼ esa ş, ö, ğ deb tuşuniladi.",
+                    "(o → ö, g → ğ ham), eski odat bilan yozilgan sh, oʼ, gʼ esa ş, ö, ğ deb tuşuniladi. " +
+                    "Kirillda ham: у → ў, к → қ, г → ғ, х → ҳ.",
                 12f, muted,
             ),
         )
@@ -758,7 +768,7 @@ class SettingsActivity : Activity() {
         preview.soundOn = prefs.sound
         preview.langName = previewLang.label
         preview.langShorts = Lang.entries.map { it.short }
-        preview.setLayout(Layouts.letters(previewLang, prefs.numberRow, prefs.uzLayout))
+        preview.setLayout(Layouts.letters(previewLang, prefs.numberRow, prefs.uzLayout, prefs.separateLetters))
         layoutButtons.forEachIndexed { i, b -> styleChip(b, i == prefs.uzLayout) }
         previewBox.background = GradientDrawable().apply {
             setColor(theme.background)

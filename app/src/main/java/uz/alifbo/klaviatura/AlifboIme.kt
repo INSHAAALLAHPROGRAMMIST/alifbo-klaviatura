@@ -1260,7 +1260,11 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler, Tran
         k.shift = shift
         k.enterStyle = keyEnterStyle()
         k.setLayout(
-            if (page == Page.LETTERS) Layouts.letters(lang, prefs.numberRow, prefs.uzLayout) else Layouts.symbols(page),
+            if (page == Page.LETTERS) {
+                Layouts.letters(lang, prefs.numberRow, prefs.uzLayout, prefs.separateLetters)
+            } else {
+                Layouts.symbols(page)
+            },
         )
     }
 

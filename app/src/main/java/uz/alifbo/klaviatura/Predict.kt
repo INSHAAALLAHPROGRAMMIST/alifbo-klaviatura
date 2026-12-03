@@ -89,8 +89,11 @@ object OldSpelling {
     private const val MAX_VARIANTS = 32
     private const val TUTUQ = 'ʼ'
 
-    /** (variant, almashtirishlar soni); birinchisi — yozilganning o'zi (agar davomi bo'lsa). */
-    fun variants(prefix: String, exists: (String) -> Boolean): List<Pair<String, Int>> {
+    /**
+     * (variant, almashtirishlar soni); birinchisi — yozilganning o'zi (agar davomi bo'lsa).
+     * Kirillda (UZC): у -> ў, к -> қ, г -> ғ, х -> ҳ (bu harflar tugma içiga yaşirilgan: «куп» -> «кўп»).
+     */
+    fun variants(prefix: String, exists: (String) -> Boolean, lang: Lang = Lang.UZ): List<Pair<String, Int>> {
         val out = ArrayList<Pair<String, Int>>()
         val sb = StringBuilder()
 
@@ -112,6 +115,15 @@ object OldSpelling {
             }
 
             branch(c.toString(), i + 1, 0)
+            if (lang == Lang.UZC) {
+                when (c) {
+                    'у' -> branch("ў", i + 1, 1)
+                    'к' -> branch("қ", i + 1, 1)
+                    'г' -> branch("ғ", i + 1, 1)
+                    'х' -> branch("ҳ", i + 1, 1)
+                }
+                return
+            }
             when {
                 c == 's' && n == 'h' -> branch("ş", i + 2, 1)
                 c == 'c' && n == 'h' -> branch("ç", i + 2, 1)
@@ -194,8 +206,8 @@ class Suggester(
                 }
             }
         } else {
-            val variants = if (fuzzy && lang == Lang.UZ) {
-                OldSpelling.variants(prefix) { hasPrefix(it) }
+            val variants = if (fuzzy && hasHiddenLetters) {
+                OldSpelling.variants(prefix, { hasPrefix(it) }, lang)
             } else {
                 listOf(prefix to 0)
             }
@@ -255,6 +267,9 @@ class Suggester(
         return if (i >= 0) model.uni(i).toDouble() else 100.0
     }
 
+    /** Özbek lotin va kirillida ayrim harflar boşqa harf ichida: ularsiz yozilgan söz ham topiladi. */
+    private val hasHiddenLetters: Boolean = lang == Lang.UZ || lang == Lang.UZC
+
     private val alphabet: CharArray = when (lang) {
         Lang.UZ -> "abdefghijklmnopqrstuvxyzöğşçʼ".toCharArray()
         Lang.EN -> "abcdefghijklmnopqrstuvwxyz'".toCharArray()
@@ -271,8 +286,8 @@ class Suggester(
     fun corrections(word: String, fuzzy: Boolean): List<Correction> {
         if (word.length < 2 || isKnownTyped(word)) return emptyList()
         val out = HashMap<String, Correction>()
-        if (fuzzy && lang == Lang.UZ) {
-            for ((v, subs) in OldSpelling.variants(word) { hasPrefix(it) }) {
+        if (fuzzy && hasHiddenLetters) {
+            for ((v, subs) in OldSpelling.variants(word, { hasPrefix(it) }, lang)) {
                 if (subs == 0 || v == word || !isKnown(v)) continue
                 out[v] = Correction(v, 1000.0 + uniOf(v) - SUBSTITUTION_PENALTY * subs, true)
             }

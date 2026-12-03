@@ -79,7 +79,11 @@ Katta harf `Locale.ROOT` bilan: `i → I` (turkcha `İ` emas).
 | Özbek (yangi alifbo) | `q ʼ e r t y u i o p` / `a s d f g h j k l` / `z x ç v b n m` (+ `ş ğ ö` içida) |
 | English (US) | QWERTY, uzoq bosganda aksentlar |
 | Русский | ЙЦУКЕН (`ё` — `е` ustida, `ъ` — `ь` ustida) |
-| Ўзбек (кирилл) | ЙЦУКЕН + `ў қ ғ ҳ`, `ъ` alohida tugma |
+| Ўзбек (кирилл) | ЙЦУКЕН (11 tugmali qator), `ъ` alohida; `ў қ ғ ҳ` — `у к г х` içida |
+
+Sozlamalardagi **«Maxsus harflar alohida tugmada»** yoqilsa, `ö ş ğ` (lotin) va `ў қ ғ ҳ` (kirill) o'z tugmasiga
+çiqadi. Öçiq bölsa (sukut) ular boşqa harf içida (uzoq bosiş yoki yuqoriga suriş); «Eski yozuvdan yordam»
+yoqiq bölsa, `куп` yozilganda `кўп`, `кул` yozilganda `қўл` ham taklif qilinadi va avto-tuzatiladi.
 
 Hamma tillarda: yuqori qatordagi harfni uzoq bosiş — raqam; `?123` va `=\<` sahifalarida
 `! " # $ % & ' ( ) * + , - . / : ; < = > ? @ [ \ ] ^ _ ` { | } ~` va `« » “ ” – — € £ ¥ ₽ ₸ № °`.

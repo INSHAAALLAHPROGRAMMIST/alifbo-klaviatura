@@ -104,3 +104,24 @@ jobs:
           name: soz-toliq-apk
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
+
+      # Ommaga tarqatiladigan nusxa (Releases): standart tarjima kaliti qotirilmaydi,
+      # foydalanuvchi sozlamalarda o'z kalitini kiritadi.
+      - name: Ommaviy APK (kalitsiz)
+        env:
+          GOOGLE_TRANSLATE_KEY: ""
+        run: |
+          gradle --no-daemon assembleRelease
+          mkdir -p ochiq
+          cp app/build/outputs/apk/release/*.apk ochiq/
+          if unzip -p ochiq/*.apk 'classes*.dex' | grep -aE 'AIza[0-9A-Za-z_-]{35}' > /dev/null; then
+            echo "XATO: ommaviy APK'da API kaliti qolgan"
+            exit 1
+          fi
+          echo "Ommaviy APK'da API kaliti yo'q."
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: soz-toliq-apk-ochiq
+          path: ochiq/*.apk
+          if-no-files-found: error

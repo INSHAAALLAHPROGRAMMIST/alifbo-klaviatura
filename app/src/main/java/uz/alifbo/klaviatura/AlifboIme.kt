@@ -1680,6 +1680,40 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler, Tran
         refreshSuggestions()
     }
 
+    /** Öçiriş tugmasi bosib turilganda çiqqan ⓧ: maydondagi (yoki klaviatura içidagi qatordagi) butun matn öçadi. */
+    override fun onClearAll() {
+        val own = box
+        if (own != null) {
+            own.clear()
+            boxChanged()
+            return
+        }
+        val ic = currentInputConnection ?: return
+        typedThisSession = true
+        spacing.reset()
+        lastAutoCorrect = null
+        try {
+            ic.beginBatchEdit()
+            try {
+                if (!ic.getSelectedText(0).isNullOrEmpty()) ic.commitText("", 1)
+                ic.deleteSurroundingText(CLEAR_MAX, CLEAR_MAX)
+            } finally {
+                ic.endBatchEdit()
+            }
+            // ba'zi maydonlar (veb, o'ziga xos muharrirlar) bunday keng öçirişni bajarmaydi: hammasini belgilab öçiriş
+            val left = ic.getTextBeforeCursor(1, 0)
+            val right = ic.getTextAfterCursor(1, 0)
+            if (!left.isNullOrEmpty() || !right.isNullOrEmpty()) {
+                ic.performContextMenuAction(android.R.id.selectAll)
+                ic.commitText("", 1)
+            }
+        } catch (t: Throwable) {
+            // maydon javob bermadi: keyingi bosişda qayta urinib köriladi
+        }
+        updateAutoCap()
+        refreshSuggestions()
+    }
+
     override fun onEnter() {
         if (editorOpen) {
             box?.newline()
@@ -1774,6 +1808,9 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler, Tran
 
         /** Muharrirda oçiladigan matnning eng katta uzunligi. */
         const val FIELD_MAX = 50_000
+
+        /** Hammasini öçirişda maydon ikki tomonidan shuncha belgigaça öçiriladi (Int.MAX_VALUE ba'zi maydonlarda to'lib ketadi). */
+        const val CLEAR_MAX = 1_000_000
 
         /** Töliq ekran tugmasi şu uzunlikdan boşlab (yoki yangi qator bölsa) çiqadi. */
         const val EXPAND_FIELD = 60

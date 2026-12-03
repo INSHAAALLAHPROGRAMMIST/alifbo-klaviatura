@@ -15,6 +15,10 @@ telefonga «Söz» bilan yonma-yon örnatiladi va ikki narsa qöşadi:
   qaytariş» xabari qoladi (bosilsa — tarjima olib tashlanib asl matn qaytadi). 📋 — buferdagi matnni qatorga,
   kursor joyiga qöyiş (maxfiy deb belgilangan nusxa tarjimaga qöyilmaydi). Qatordagi matn bosilsa kursor şu
   joyga ötadi, surilsa matn aylanadi, bosib turib surilsa kursor barmoq ortidan yuradi.
+- **Hammasini öçiriş (ⓧ).** Öçiriş tugmasi bosib turilsa (takroriy öçiriş boşlanganda) uning tepasida dumaloq
+  ⓧ tugmasi çiqadi: barmoqni şuning ustiga surib qöyib yuborilsa (yoki ikkinçi barmoq bilan bosilsa) maydondagi
+  (yoki tarjima qatoridagi, töliq ekran muharriridagi) butun matn öçadi. Tugma ustiga kelganda tugma qizaradi,
+  barmoq tugmaning özida qöyib yuborilsa hech narsa öçmaydi.
 - **Yozuv almaştiriş (oflayn).** Özbekça matnni özbekça yozuvga ötkazişda (maqsad «Özbek» yoki «Ўзбек») tarjima
   emas, yozuv almaştiriladi — tarmoqsiz, kalitsiz, kvotasiz: kirill → yangi alifbo (ö ğ ş ç), eski lotin
   (oʻ gʻ sh ch) → yangi alifbo, yangi alifbo yoki eski lotin → kirill. Matn o'zbekchaligi klaviatura tilidan

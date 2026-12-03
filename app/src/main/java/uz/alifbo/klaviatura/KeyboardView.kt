@@ -32,6 +32,9 @@ interface KeyboardListener {
     fun onLanguagePick(index: Int)
     fun onEmoji()
     fun onLanguageSwipe(step: Int)
+
+    /** Öçiriş tugmasi bosib turilganda çiqqan ⓧ tugmasi: maydondagi butun matnni öçirişi kerak. */
+    fun onClearAll() {}
 }
 
 /** Klaviaturaning o'zi: tugmalar Canvas'da chiziladi, teginishlar shu yerda qayta ishlanadi. */
@@ -53,6 +56,9 @@ class KeyboardView(context: Context) : View(context) {
         var anchorX = 0f
         var repeats = 0
 
+        // barmoq ⓧ tugmasi ustida (qo'yib yuborilsa — hammasi o'chadi)
+        var onClear = false
+
         // yuqoriga surish: tugmaning birinchi qo'shimcha belgisi (s -> ş, birinchi qatorda raqam)
         var startCell: Cell? = null
         var downX = 0f
@@ -61,8 +67,11 @@ class KeyboardView(context: Context) : View(context) {
         val longPress = Runnable { onLongPress(this) }
         val repeat: Runnable = object : Runnable {
             override fun run() {
-                if (cell?.key?.kind != Kind.DELETE) return
+                val c = cell
+                if (c == null || c.key.kind != Kind.DELETE) return
                 listener?.onDelete()
+                // tugma bosib turilgani uçun: uzun matnni tez öçirişga ⓧ tugmasi çiqadi
+                if (repeats == 0) showClear(c)
                 repeats++
                 ui.postDelayed(this, if (repeats > 10) 35L else 55L)
             }
@@ -319,7 +328,52 @@ class KeyboardView(context: Context) : View(context) {
         return true
     }
 
+    // ---------------------------------------------------------------- hammasini o'chirish (ⓧ)
+
+    private var clearRect: RectF? = null
+
+    private fun showClear(cell: Cell) {
+        val ov = overlay ?: return
+        val d = dp(48f)
+        val cx = cell.outer.centerX().coerceIn(d / 2f + dp(4f), max(d / 2f + dp(4f), width - d / 2f - dp(4f)))
+        val top = max(dp(2f), cell.outer.top - dp(8f) - d)
+        val r = RectF(cx - d / 2f, top, cx + d / 2f, top + d)
+        clearRect = r
+        ov.showClear(toOverlay(r))
+        haptic(true)
+    }
+
+    private fun hideClear() {
+        if (clearRect != null) {
+            clearRect = null
+            overlay?.hideClear()
+        }
+    }
+
+    private fun hitClear(x: Float, y: Float): Boolean {
+        val r = clearRect ?: return false
+        return x >= r.left - dp(10f) && x <= r.right + dp(10f) && y >= r.top - dp(10f) && y <= r.bottom + dp(10f)
+    }
+
+    /** Hammasini o'chiriş: takrorlanayotgan o'chirishlar to'xtaydi, ⓧ tugmasi yashirinadi. */
+    private fun fireClear() {
+        for (i in 0 until ptrs.size()) {
+            val p = ptrs.valueAt(i)
+            ui.removeCallbacks(p.repeat)
+            p.fired = true
+            p.onClear = false
+        }
+        hideClear()
+        haptic(true)
+        listener?.onClearAll()
+    }
+
     private fun down(id: Int, x: Float, y: Float) {
+        // ⓧ tugmasi ikkinchi barmoq bilan bosildi
+        if (hitClear(x, y)) {
+            fireClear()
+            return
+        }
         val cell = findCell(x, y) ?: return
         val p = Ptr()
         p.cell = cell
@@ -357,6 +411,21 @@ class KeyboardView(context: Context) : View(context) {
                 overlay?.setPopupSelection(idx)
             }
             return
+        }
+        // ⓧ tugmasiga surildi: qo'yib yuborilsa hammasi o'chadi
+        if (clearRect != null && p.startCell?.key?.kind == Kind.DELETE) {
+            val inside = hitClear(x, y)
+            if (inside != p.onClear) {
+                p.onClear = inside
+                overlay?.setClearActive(inside)
+                if (inside) {
+                    ui.removeCallbacks(p.repeat)
+                    haptic(false)
+                } else if (p.cell?.key?.kind == Kind.DELETE) {
+                    ui.postDelayed(p.repeat, 55L)
+                }
+            }
+            if (inside) return
         }
         // yuqoriga surish (flick): barmoq tugmadan yuqoriga ketsa — qo'shimcha belgi
         val sc = p.startCell
@@ -412,6 +481,14 @@ class KeyboardView(context: Context) : View(context) {
         ui.removeCallbacks(p.longPress)
         ui.removeCallbacks(p.repeat)
         overlay?.hidePreview()
+        if (p.startCell?.key?.kind == Kind.DELETE) hideClear()
+        if (p.onClear) {
+            // ⓧ ustida qo'yib yuborildi
+            haptic(true)
+            listener?.onClearAll()
+            invalidate()
+            return
+        }
         val items = p.popupItems
         val sc = p.startCell
         if (p.flick && sc != null) {
@@ -455,6 +532,7 @@ class KeyboardView(context: Context) : View(context) {
             ui.removeCallbacks(p.repeat)
         }
         ptrs.clear()
+        hideClear()
         overlay?.hidePreview()
         overlay?.hidePopup()
         invalidate()

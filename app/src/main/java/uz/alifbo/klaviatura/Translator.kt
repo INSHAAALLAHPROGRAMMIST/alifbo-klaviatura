@@ -94,9 +94,20 @@ object Translator {
 
     /** Xizmatdan kelgan natija foydalanuvchi tanlagan yozuvda: o'zbekcha — yangi alifbo yoki kirill. */
     fun finish(result: String, target: String): String = when (target) {
-        "uz" -> UzScript.oldToNew(result)
-        "uzc" -> UzScript.latinToCyrillic(UzScript.oldToNew(result))
+        "uz" -> UzScript.toNew(result, oldLatin = true)
+        "uzc" -> UzScript.toCyrillic(result, oldLatin = true)
         else -> result
+    }
+
+    /**
+     * Matn o'zbekcha bo'lib, maqsad ham o'zbekcha yozuv bo'lsa (kirill ⇄ yangi alifbo ⇄ eski lotin),
+     * tarjima emas, yozuvni almashtirish kerak: tarmoqsiz, kalitsiz, bir zumda. Aks holda null.
+     */
+    fun offline(text: String, keyboard: Lang, fromClipboard: Boolean, target: String): String? {
+        if (target != "uz" && target != "uzc") return null
+        val kind = UzScript.detect(text, keyboard, fromClipboard) ?: return null
+        val old = kind == UzScript.Kind.OLD
+        return if (target == "uz") UzScript.toNew(text, old) else UzScript.toCyrillic(text, old)
     }
 
     internal fun serviceTarget(target: String, service: Int): String = when (target) {

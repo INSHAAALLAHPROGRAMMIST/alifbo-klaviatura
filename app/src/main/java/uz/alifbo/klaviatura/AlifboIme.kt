@@ -397,6 +397,26 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler, Tran
         if (trBusy) return
         val text = trBuf.text.trim()
         if (text.isEmpty()) return
+        val target = prefs.trTarget
+        // o'zbekcha yozuvlar orasida o'tkazish (kirill ⇄ yangi alifbo ⇄ eski lotin): tarmoqsiz va kalitsiz
+        val local = Translator.offline(text, langs[langIdx], trFromClip, target)
+        if (local != null) {
+            if (local == text) {
+                trStatus = "Matn allaqachon shu yozuvda"
+                trError = false
+                renderTranslate()
+            } else {
+                insertTranslation(local, text)
+            }
+            return
+        }
+        val (source, payload) = Translator.prepareSource(text, langs[langIdx], trFromClip)
+        if (source != null && source == Translator.serviceTarget(target, Translator.GOOGLE)) {
+            trStatus = "Manba va maqsad tili bir xil: boşqa til tanlang"
+            trError = true
+            renderTranslate()
+            return
+        }
         val mode = prefs.trEngine
         val key = Translator.keyFor(this, mode)
         if (key.isNullOrBlank()) {
@@ -410,8 +430,6 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler, Tran
             return
         }
         val region = prefs.azureRegion
-        val target = prefs.trTarget
-        val (source, payload) = Translator.prepareSource(text, langs[langIdx], trFromClip)
         trBusy = true
         trError = false
         trUndo = null
@@ -526,6 +544,8 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler, Tran
             prefs.trTarget,
             onSource = { i ->
                 root?.hideTrLangs()
+                // manba tili qöldan tanlandi: «Avto» (buferdan aniqlaş) bekor
+                trFromClip = false
                 if (i != langIdx) setLanguage(i) else renderTranslate()
             },
             onTarget = { code ->

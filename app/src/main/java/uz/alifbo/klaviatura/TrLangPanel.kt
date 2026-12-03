@@ -118,5 +118,10 @@ class TrLangPanel(
             ),
             LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT),
         )
+        content.addView(
+            label("Özbek ⇄ Ўзбек: özbekça matnni özbekçaga (kirill, yangi alifbo, eski imlo) ötkazişda tarjima emas, " +
+                "yozuv tarmoqsiz almaştiriladi"),
+            LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT),
+        )
     }
 }

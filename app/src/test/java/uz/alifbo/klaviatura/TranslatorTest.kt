@@ -58,6 +58,23 @@ class TranslatorTest {
     }
 
     @Test
+    fun ozbekchaYozuvOfflaynAlmashtiriladi() {
+        // kirilldan özbekçaga: tarmoq söroqi yöq (avval Google "uz|uz" ni 400 bilan qaytarardi)
+        assertEquals("Qalaysiz, örtoq", Translator.offline("Қалайсиз, ўртоқ", Lang.UZC, false, "uz"))
+        assertEquals("Salom", Translator.offline("Салом", Lang.UZC, false, "uz"))
+        assertEquals("Бугун ҳаво яхши", Translator.offline("Bugun havo yaxşi", Lang.UZ, false, "uzc"))
+        // buferdagi eski lotin: oʻ gʻ belgisidan taniladi
+        assertEquals("Özbek tilida öqing", Translator.offline("O'zbek tilida o'qing", Lang.EN, true, "uz"))
+        // yozuv allaqachon shu: özgarmaydi
+        assertEquals("Ўзбек", Translator.offline("Ўзбек", Lang.UZC, false, "uzc"))
+        // haqiqiy tarjima: oflayn emas
+        assertNull(Translator.offline("Good morning", Lang.EN, false, "uz"))
+        assertNull(Translator.offline("Қалайсиз", Lang.UZC, false, "en"))
+        assertNull(Translator.offline("Hello", Lang.UZ, true, "uz"))
+        assertNull(Translator.offline("Привет, как дела?", Lang.RU, false, "uz"))
+    }
+
+    @Test
     fun vaqtinchaXatoQaytaUrinadi() {
         // JSON emas javob (HTML, g'alati trafik sahifasi va h.k.) 403/429/503 — qayta urinish foydali
         val html = "<html><body>We're sorry... but your computer or network may be sending automated queries.</body></html>"

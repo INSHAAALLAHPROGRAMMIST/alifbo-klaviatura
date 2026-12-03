@@ -63,7 +63,8 @@ object UzScript {
                     i += 2
                 }
                 c in APOS && i > 0 && s[i - 1].isLetter() && n.isLetter() -> {
-                    sb.append(TUTUQ)
+                    // is'hoq: yangi alifboda ş alohida harf, shuning uçun s+h ni ajratuvchi belgi kerak emas
+                    if (!((s[i - 1] == 's' || s[i - 1] == 'S') && (n == 'h' || n == 'H'))) sb.append(TUTUQ)
                     i++
                 }
                 else -> {
@@ -79,15 +80,23 @@ object UzScript {
         'а' to "a", 'б' to "b", 'в' to "v", 'г' to "g", 'д' to "d", 'ж' to "j", 'з' to "z",
         'и' to "i", 'й' to "y", 'к' to "k", 'л' to "l", 'м' to "m", 'н' to "n", 'о' to "o",
         'п' to "p", 'р' to "r", 'с' to "s", 'т' to "t", 'у' to "u", 'ф' to "f", 'х' to "x",
-        'ц' to "ts", 'ч' to "ch", 'ш' to "sh", 'щ' to "sh", 'ъ' to "ʼ", 'ь' to "", 'ы' to "i",
-        'э' to "e", 'ю' to "yu", 'я' to "ya", 'ё' to "yo",
-        'ў' to "oʻ", 'қ' to "q", 'ғ' to "gʻ", 'ҳ' to "h",
+        'ц' to "ts", 'ъ' to "ʼ", 'ь' to "", 'ы' to "i",
+        'э' to "e", 'ю' to "yu", 'я' to "ya", 'ё' to "yo", 'қ' to "q", 'ҳ' to "h",
     )
 
     private const val CYR_VOWELS = "аеёиоуўэюяъь"
 
-    /** O'zbek kirill -> eski lotin (tarjima xizmatiga yuborish uchun). */
-    fun cyrillicToOldLatin(s: String): String {
+    /** Kirill harfning lotincha ko'rinişi: yangi alifboda ç ş ö ğ, eski imloda ch sh oʻ gʻ. */
+    private fun cyrillicLetter(lower: Char, new: Boolean): String? = when (lower) {
+        'ч' -> if (new) "ç" else "ch"
+        'ш' -> if (new) "ş" else "sh"
+        'щ' -> if (new) "şç" else "shch"
+        'ў' -> if (new) "ö" else "oʻ"
+        'ғ' -> if (new) "ğ" else "gʻ"
+        else -> CYR_TO_LAT[lower]
+    }
+
+    private fun cyrillicToLatin(s: String, new: Boolean): String {
         val sb = StringBuilder(s.length + 8)
         for (i in s.indices) {
             val c = s[i]
@@ -96,7 +105,7 @@ object UzScript {
             val m = if (lower == 'е') {
                 if (i == 0 || !prev.isLetter() || prev in CYR_VOWELS) "ye" else "e"
             } else {
-                CYR_TO_LAT[lower]
+                cyrillicLetter(lower, new)
             }
             if (m == null) {
                 sb.append(c)
@@ -105,12 +114,77 @@ object UzScript {
             if (c == lower || m.isEmpty()) {
                 sb.append(m)
             } else {
-                val loud = i + 1 < s.length && s[i + 1].isUpperCase()
+                // "ЯШИЛ" -> "YASHIL", "Яшил" -> "Yashil", "ШАҲАР" -> "ŞAHAR"
+                val loud = (i + 1 < s.length && s[i + 1].isUpperCase()) ||
+                    (i > 0 && s[i - 1].isUpperCase() && (i + 1 >= s.length || !s[i + 1].isLowerCase()))
                 sb.append(if (loud) m.uppercase() else m.replaceFirstChar { it.uppercaseChar() })
             }
         }
         return sb.toString()
     }
+
+    /** O'zbek kirill -> eski lotin (tarjima xizmatiga yuborish uchun). */
+    fun cyrillicToOldLatin(s: String): String = cyrillicToLatin(s, false)
+
+    /** O'zbek kirill -> yangi alifbo (ö ğ ş ç). */
+    fun cyrillicToNew(s: String): String = cyrillicToLatin(s, true)
+
+    // ---------------------------------------------------------------- oflayn yozuv almaştiriş
+
+    /** Matn yozuvi: o'zbek kirill, yangi alifbo (ö ğ ş ç) yoki eski lotin (oʻ gʻ sh ch). */
+    enum class Kind { CYRILLIC, NEW, OLD }
+
+    /** Eski lotin belgisi: o yoki g dan keyin apostrof (o'zbek, tog'). */
+    fun hasOldMarks(s: String): Boolean {
+        for (i in 0 until s.length - 1) {
+            if (s[i] in "oOgG" && s[i + 1] in APOS) return true
+        }
+        return false
+    }
+
+    /**
+     * Matn o'zbekcha bo'lsa — uning yozuvi, aks holda null (tarjima kerak). Klaviatura tili o'zbekcha
+     * bo'lsa va matn buferdan kelmagan bo'lsa, u o'zbekcha deb olinadi; buferdan kelgan matnda
+     * o'zbekcha ekanligi belgilardan (ў қ ғ ҳ, ö ğ ş ç, oʻ gʻ) bilinadi.
+     */
+    fun detect(s: String, keyboard: Lang, fromClipboard: Boolean): Kind? {
+        val uzbekKeyboard = keyboard == Lang.UZ || keyboard == Lang.UZC
+        if (hasUzbekCyrillic(s)) return Kind.CYRILLIC
+        if (looksNewUzbek(s)) return Kind.NEW
+        if (hasOldMarks(s) && (fromClipboard || uzbekKeyboard)) return Kind.OLD
+        if (fromClipboard || !uzbekKeyboard) return null
+        return if (isMostlyCyrillic(s)) Kind.CYRILLIC else Kind.NEW
+    }
+
+    /** [s] ni harf turi bo'yicha ketma-ket bo'laklarga ajratib: kirill bo'lagi [cyr], qolgani [other] bilan o'giriladi. */
+    private fun mapRuns(s: String, cyr: (String) -> String, other: (String) -> String): String {
+        val out = StringBuilder(s.length + 8)
+        val run = StringBuilder()
+        var inCyr = false
+        var started = false
+        for (c in s) {
+            if (c.isLetter()) {
+                val isCyr = Character.UnicodeBlock.of(c) == Character.UnicodeBlock.CYRILLIC
+                if (started && isCyr != inCyr) {
+                    out.append(if (inCyr) cyr(run.toString()) else other(run.toString()))
+                    run.setLength(0)
+                }
+                inCyr = isCyr
+                started = true
+            }
+            run.append(c)
+        }
+        if (run.isNotEmpty()) out.append(if (inCyr) cyr(run.toString()) else other(run.toString()))
+        return out.toString()
+    }
+
+    /** Hamma o'zbekcha yozuv -> yangi alifbo: kirill to'g'ridan-to'g'ri, eski lotin ([oldLatin] bo'lsa) ö ğ ş ç ga. */
+    fun toNew(s: String, oldLatin: Boolean): String =
+        mapRuns(s, { cyrillicToNew(it) }, { if (oldLatin) oldToNew(it) else it })
+
+    /** Hamma o'zbekcha yozuv -> o'zbek kirill: lotin qismi ([oldLatin] bo'lsa avval yangi alifboga) kirillga o'giriladi. */
+    fun toCyrillic(s: String, oldLatin: Boolean): String =
+        mapRuns(s, { it }, { latinToCyrillic(if (oldLatin) oldToNew(it) else it) })
 
     private val LAT_TO_CYR: Map<Char, String> = mapOf(
         'a' to "а", 'b' to "б", 'd' to "д", 'f' to "ф", 'g' to "г", 'h' to "ҳ", 'i' to "и",
@@ -129,16 +203,10 @@ object UzScript {
             val n = if (i + 1 < s.length) s[i + 1].lowercaseChar() else '\u0000'
             val prev = if (i > 0) s[i - 1] else ' '
             var step = 1
-            val out: String? = when (lower) {
-                'y' -> when (n) {
-                    'a' -> "я".also { step = 2 }
-                    'o' -> "ё".also { step = 2 }
-                    'u' -> "ю".also { step = 2 }
-                    'e' -> "е".also { step = 2 }
-                    else -> "й"
-                }
-                'e' -> if (!prev.isLetter()) "э" else "е"
-                else -> LAT_TO_CYR[lower]
+            val out: String? = when {
+                // so'z içidagi apostrof — tutuq belgisi (maʼno -> маъно)
+                c in APOS && i > 0 && s[i - 1].isLetter() && i + 1 < s.length && s[i + 1].isLetter() -> "ъ"
+                else -> latinLetter(lower, n, prev) { step = it }
             }
             if (out == null) {
                 sb.append(c)
@@ -149,6 +217,19 @@ object UzScript {
             i += step
         }
         return sb.toString()
+    }
+
+    /** Bitta lotin harfi (yoki ya/yo/yu/ye juftligi) kirillda; juftlik bo'lsa [setStep] ga 2 beradi. */
+    private fun latinLetter(lower: Char, n: Char, prev: Char, setStep: (Int) -> Unit): String? = when (lower) {
+        'y' -> when (n) {
+            'a' -> "я".also { setStep(2) }
+            'o' -> "ё".also { setStep(2) }
+            'u' -> "ю".also { setStep(2) }
+            'e' -> "е".also { setStep(2) }
+            else -> "й"
+        }
+        'e' -> if (!prev.isLetter()) "э" else "е"
+        else -> LAT_TO_CYR[lower]
     }
 
     /** O'zbek kirilliga xos harflar (ў қ ғ ҳ) bormi. */

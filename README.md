@@ -15,6 +15,11 @@ telefonga «Söz» bilan yonma-yon örnatiladi va ikki narsa qöşadi:
   qaytariş» xabari qoladi (bosilsa — tarjima olib tashlanib asl matn qaytadi). 📋 — buferdagi matnni qatorga,
   kursor joyiga qöyiş (maxfiy deb belgilangan nusxa tarjimaga qöyilmaydi). Qatordagi matn bosilsa kursor şu
   joyga ötadi, surilsa matn aylanadi, bosib turib surilsa kursor barmoq ortidan yuradi.
+- **Yozuv almaştiriş (oflayn).** Özbekça matnni özbekça yozuvga ötkazişda (maqsad «Özbek» yoki «Ўзбек») tarjima
+  emas, yozuv almaştiriladi — tarmoqsiz, kalitsiz, kvotasiz: kirill → yangi alifbo (ö ğ ş ç), eski lotin
+  (oʻ gʻ sh ch) → yangi alifbo, yangi alifbo yoki eski lotin → kirill. Matn o'zbekchaligi klaviatura tilidan
+  (UZ/ЎЗ) yoki belgilardan (ў қ ғ ҳ, ö ğ ş ç, oʻ gʻ) bilinadi; buferdan kelgan belgisiz matn («Avto») tarjima
+  xizmatiga ketadi — kirillni majburan almaştirmoqçi bölsangiz, tillar panelida manba tilini (ЎЗ) tanlang.
 - **Töliq ekran muharriri.** Yozilayotgan matn uzun bölsa (ilova maydonida 60 belgidan yoki bir necha qator;
   tarjimada 20 belgidan), asboblar qatorida ⤢ tugmasi çiqadi: butun matn katta oynada, kursor bilan
   tahrirlanadi. «✓ Tayyor» (yoki «Orqaga») — saqlaydi: ilova maydonida faqat özgargan qism almaştiriladi;

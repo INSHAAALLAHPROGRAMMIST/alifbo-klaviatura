@@ -130,6 +130,7 @@ node tools/optimize-layout.mjs app/src/main/assets/lm_uz.bin --mode one --iters 
 Har qanday tugmani yuqoriga sürish — uning birinçi qö'şimça belgisi (yaşirin harf yoki raqam).
 Probelni yonga sürish yoki globusni bosiş — tilni almaştiradi; globus içida emoji ham bor:
 globusni yuqoriga sürish — emoji paneli, uzoq bosiş — emoji va til tanlagiç.
+Şu oynaning oxiridagi ⚙ bandi klaviaturaning öz sozlamalarini oçadi.
 
 ## Bufer (nusxalar tarixi)
 

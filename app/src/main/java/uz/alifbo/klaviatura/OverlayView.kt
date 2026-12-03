@@ -11,6 +11,9 @@ import android.view.View
 import kotlin.math.max
 import kotlin.math.min
 
+/** Globus oynasidagi «sozlamalar» bandi: matn emas, tişli ğildirak belgisi bilan çiziladi. */
+internal const val SETTINGS_ITEM = "⚙"
+
 /** Klaviatura ustida chiziladigan yordamchi qatlam: bosilgan harf ko'rinishi va uzoq bosish oynasi. Teginishni ushlamaydi. */
 class OverlayView(context: Context) : View(context) {
     var theme: KbTheme = Themes.light
@@ -216,6 +219,12 @@ class OverlayView(context: Context) : View(context) {
             text.color = if (i == popSel) theme.accentText else theme.popupText
             text.textSize = min(r.height() * 0.5f, dp(26f))
             val label = popItems[i]
+            if (label == SETTINGS_ITEM) {
+                xPaint.color = text.color
+                Icons.gear(canvas, xPaint, r.centerX(), r.centerY(), min(r.height() * 0.46f, dp(24f)))
+                xPaint.style = Paint.Style.STROKE
+                continue
+            }
             val avail = r.width() - dp(6f)
             val w = text.measureText(label)
             if (w > avail && w > 0f) text.textSize = text.textSize * avail / w

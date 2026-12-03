@@ -166,6 +166,25 @@ object Icons {
         for ((x, y) in listOf(-0.38f to -0.38f, 0f to 0f, 0.38f to 0.38f)) c.drawCircle(cx + x * u, cy + y * u, 0.13f * u, p)
     }
 
+    private val gearPath = Path().apply {
+        addCircle(0f, 0f, 0.62f, Path.Direction.CW)
+        addCircle(0f, 0f, 0.24f, Path.Direction.CW)
+        // sakkizta tiş
+        for (i in 0 until 8) {
+            val a = Math.PI / 4 * i
+            val x = kotlin.math.cos(a).toFloat()
+            val y = kotlin.math.sin(a).toFloat()
+            moveTo(x * 0.64f, y * 0.64f); lineTo(x * 0.92f, y * 0.92f)
+        }
+    }
+
+    /** Sozlamalar belgisi: tişli ğildirak. */
+    fun gear(c: Canvas, p: Paint, cx: Float, cy: Float, s: Float) {
+        stroke(p, s)
+        p.strokeWidth = s * 0.1f
+        c.drawPath(place(gearPath, cx, cy, s), p)
+    }
+
     fun globe(c: Canvas, p: Paint, cx: Float, cy: Float, s: Float) {
         stroke(p, s)
         p.strokeWidth = s * 0.075f

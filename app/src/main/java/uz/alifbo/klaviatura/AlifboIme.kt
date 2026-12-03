@@ -1785,6 +1785,14 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler, Tran
         setLanguage((langIdx + step + langs.size) % langs.size)
     }
 
+    override fun onSettings() {
+        try {
+            startActivity(Intent(this, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (t: Throwable) {
+            // sozlamalar oçilmadi
+        }
+    }
+
     override fun onLanguagePick(index: Int) {
         if (index < 0) {
             (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()

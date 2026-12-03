@@ -35,6 +35,9 @@ class ClearAllTest {
         override fun onEmoji() {}
         override fun onLanguageSwipe(step: Int) {}
         override fun onClearAll() { clears++ }
+        var settings = 0
+        var emoji = 0
+        override fun onSettings() { settings++ }
     }
 
     private class Setup(val root: KeyboardRoot, val counter: Counter, val d: Float) {
@@ -79,6 +82,21 @@ class ClearAllTest {
         touch(s, MotionEvent.ACTION_UP, b.centerX(), b.centerY())
         assertEquals(1, s.counter.clears)
         assertFalse(s.root.overlay.clearShown())
+    }
+
+    @Test
+    fun globusOynasiningOxirgiBandi_sozlamalar() {
+        val s = setup()
+        s.root.keyboard.langShorts = listOf("UZ", "EN", "RU", "ЎЗ")
+        // pastki qator (4-qator), globus — ikkinçi tugma
+        val x = s.root.keyboard.width * 0.17f
+        val y = (6 + 3 * 52 + 26) * s.d
+        touch(s, MotionEvent.ACTION_DOWN, x, y)
+        pause(500)
+        // oyna ekran içida: barmoq eng o'ng çetga surilsa oxirgi band (⚙) tanlanadi
+        touch(s, MotionEvent.ACTION_MOVE, s.root.keyboard.width - 2f, y)
+        touch(s, MotionEvent.ACTION_UP, s.root.keyboard.width - 2f, y)
+        assertEquals(1, s.counter.settings)
     }
 
     @Test

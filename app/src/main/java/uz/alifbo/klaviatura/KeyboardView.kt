@@ -17,6 +17,7 @@ import android.view.View
 import androidx.core.graphics.ColorUtils
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.min
 
 interface KeyboardListener {
     fun onText(text: String)
@@ -35,6 +36,9 @@ interface KeyboardListener {
 
     /** Öçiriş tugmasi bosib turilganda çiqqan ⓧ tugmasi: maydondagi butun matnni öçirişi kerak. */
     fun onClearAll() {}
+
+    /** Globus oynasidagi ⚙: klaviatura sozlamalarini oçiş. */
+    fun onSettings() {}
 }
 
 /** Klaviaturaning o'zi: tugmalar Canvas'da chiziladi, teginishlar shu yerda qayta ishlanadi. */
@@ -513,9 +517,10 @@ class KeyboardView(context: Context) : View(context) {
             if (p.popupMode == 1) {
                 listener?.onText(items[sel])
             } else if (p.popupMode == 2) {
-                // 0 = emoji, keyin tillar, oxirida tizim klaviatura tanlagichi
+                // 0 = emoji, keyin tillar, tizim klaviatura tanlagichi, oxirida sozlamalar
                 val lang = sel - 1
                 if (sel == 0) listener?.onEmoji()
+                else if (items[sel] == SETTINGS_ITEM) listener?.onSettings()
                 else listener?.onLanguagePick(if (lang < langShorts.size) lang else -1)
             }
         } else if (!p.fired && !p.swiped) {
@@ -568,7 +573,7 @@ class KeyboardView(context: Context) : View(context) {
                 val items = key.popup.map { if (casing && shift != Shift.OFF) it.upperUz() else it }
                 openPopup(p, cell, items, 1, 40f)
             }
-            Kind.LANGUAGE -> openPopup(p, cell, listOf(EMOJI_FACE) + langShorts + "···", 2, 48f)
+            Kind.LANGUAGE -> openPopup(p, cell, listOf(EMOJI_FACE) + langShorts + "···" + SETTINGS_ITEM, 2, 48f)
             Kind.SHIFT -> {
                 p.fired = true
                 haptic(true)
@@ -580,12 +585,16 @@ class KeyboardView(context: Context) : View(context) {
 
     private fun openPopup(p: Ptr, cell: Cell, items: List<String>, mode: Int, minItemDp: Float) {
         val ov = overlay ?: return
-        val itemW = max(cell.outer.width(), dp(minItemDp))
+        // bandlar ko'p bölsa ham oyna ekrandan çiqib ketmaydi: torayadi va ekran içiga suriladi
+        val itemW = min(max(cell.outer.width(), dp(minItemDp)), (width - dp(4f)) / items.size)
         val h = keyHeightPx * 1.05f
         val top = cell.outer.top - h + keyHeightPx * 0.12f
-        val toRight = cell.outer.left + items.size * itemW <= width
+        val total = items.size * itemW
+        val toRight = cell.outer.left + total <= width
+        val mirrored = !toRight && cell.outer.right - total >= 0f
+        val start = if (toRight) cell.outer.left else (width - total - dp(2f)).coerceAtLeast(0f)
         val rects = items.indices.map { i ->
-            val l = if (toRight) cell.outer.left + i * itemW else cell.outer.right - (i + 1) * itemW
+            val l = if (mirrored) cell.outer.right - (i + 1) * itemW else start + i * itemW
             RectF(l, top, l + itemW, top + h)
         }
         overlay?.hidePreview()

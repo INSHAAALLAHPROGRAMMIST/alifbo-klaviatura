@@ -6,6 +6,8 @@ import android.graphics.Canvas
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.drawable.AdaptiveIconDrawable
+import android.os.SystemClock
+import android.view.MotionEvent
 import android.view.View
 import android.view.View.MeasureSpec
 import android.view.ViewGroup
@@ -13,12 +15,14 @@ import android.widget.ScrollView
 import androidx.test.core.app.ApplicationProvider
 import java.io.File
 import java.io.FileOutputStream
+import java.util.concurrent.TimeUnit
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowLooper
 
 /**
  * Dizaynni ko'z bilan tekshirish uchun rasmlar: klaviatura (har xil tema va til), bosilgan holat,
@@ -239,6 +243,16 @@ class ScreensTest {
                 listOf("3", "é", "è"), 0,
             )
             save("uzoq_bosish_$name", r, screenW)
+            r.overlay.hidePopup()
+            // globus uzoq bosilgan: haqiqiy oyna (emoji, tillar, ···, ⚙)
+            val now = SystemClock.uptimeMillis()
+            fun touch(action: Int) = k.dispatchTouchEvent(
+                MotionEvent.obtain(now, now, action, k.width * 0.17f, k.height - keyH * 0.6f, 0),
+            )
+            touch(MotionEvent.ACTION_DOWN)
+            ShadowLooper.idleMainLooper(500, TimeUnit.MILLISECONDS)
+            save("globus_oynasi_$name", r, screenW)
+            touch(MotionEvent.ACTION_CANCEL)
         }
         File(outDir, "bosilgan_tmp.png").delete()
     }

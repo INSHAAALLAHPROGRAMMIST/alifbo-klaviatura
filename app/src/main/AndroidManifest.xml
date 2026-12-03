@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Ataylab hech qanday <uses-permission> yo'q: ilova internetga ulana olmaydi. -->
+    <!--
+        Ataylab INTERNET ruxsati yo'q: ilova tarmoqqa ulana olmaydi (CI buni tekshiradi).
+        Yagona ruxsat — parollar omborini barmoq izi / PIN bilan ochish (oddiy ruxsat, so'ralmaydi).
+    -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
     <!-- Tarjima: telefondagi tarjima ilovasini (Google Tarjimon va h.k.) topish uchun -->
     <queries>
@@ -33,6 +37,13 @@
 
         <activity
             android:name=".TranslateActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <activity
+            android:name=".UnlockActivity"
             android:excludeFromRecents="true"
             android:exported="false"
             android:taskAffinity=""

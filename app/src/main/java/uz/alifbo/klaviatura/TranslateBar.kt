@@ -1,0 +1,205 @@
+package uz.alifbo.klaviatura
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.widget.LinearLayout
+import android.widget.TextView
+
+/** Yozuv/tarjima qatori tugmalari (klaviatura xizmati amalga oshiradi). */
+interface TranslateHandler {
+    fun onTrSend()
+    fun onTrClose()
+    /** Til tanlash paneli ochiladi (yozilayotgan va tarjima tili). */
+    fun onTrLangs()
+    fun onTrSwap()
+    fun onTrPasteClip()
+    /** Qator içidagi holat xabari bosildi (qaytariş, sozlamalar yoki yopiş). */
+    fun onTrStatusTap()
+
+    /** Qatordagi matnda kursor köçirildi. */
+    fun onTrCursor(position: Int)
+}
+
+/**
+ * Tarjima qatorining holati: manba va maqsad tili, yozilayotgan matn, holat xabari.
+ * Natija qatorda körsatilmaydi — to'ğridan-to'ğri maydonga yoziladi.
+ */
+data class TrState(
+    val source: String,
+    val target: String,
+    val text: String,
+    val status: String? = null,
+    val error: Boolean = false,
+    val cursor: Int = text.length,
+)
+
+/** Kichik belgili tugma (Canvas'da chiziladi). */
+@SuppressLint("ClickableViewAccessibility")
+internal class IconButton(
+    context: Context,
+    private val painter: (Canvas, Paint, Float, Float, Float) -> Unit,
+    private val onTap: () -> Unit,
+) : View(context) {
+    var theme: KbTheme = Themes.light
+        set(value) {
+            field = value
+            invalidate()
+        }
+    var accent = false
+        set(value) {
+            field = value
+            invalidate()
+        }
+    private var down = false
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val rect = RectF()
+
+    override fun onDraw(canvas: Canvas) {
+        rect.set(dp(3f), dp(5f), width - dp(3f), height - dp(5f))
+        paint.style = Paint.Style.FILL
+        if (accent || down) {
+            paint.color = when {
+                accent && down -> theme.keyPressed
+                accent -> theme.accent
+                else -> theme.keySpecial
+            }
+            canvas.drawRoundRect(rect, dp(10f), dp(10f), paint)
+        }
+        paint.color = if (accent && !down) theme.accentText else theme.textSpecial
+        painter(canvas, paint, width / 2f, height / 2f, dp(18f))
+    }
+
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                down = true
+                invalidate()
+            }
+            MotionEvent.ACTION_UP -> {
+                val was = down
+                down = false
+                invalidate()
+                if (was) {
+                    performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+                    onTap()
+                }
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                down = false
+                invalidate()
+            }
+        }
+        return true
+    }
+}
+
+/**
+ * Klaviatura ustidagi tarjima qatori: bitta ixcham qator, balandligi heç qaçon özgarmaydi.
+ * [UZ ⇄ EN] [yozilayotgan matn yoki holat|] [📋] [➤] [✕]. Tillar bosilsa — til tanlash paneli;
+ * matn bosilsa — kursor şu joyga ötadi, 📋 buferdagi matnni kursor joyiga qöyadi.
+ */
+class TranslateBar(context: Context) : LinearLayout(context) {
+    var trHandler: TranslateHandler? = null
+    private var theme: KbTheme = Themes.light
+    private var state = TrState("UZ", "ЎЗ", "")
+
+    private val langBox = LinearLayout(context)
+    private val source = TextView(context)
+    private val swap = TextView(context)
+    private val target = TextView(context)
+    private val input = CursorTextView(context, singleLine = true)
+    private val paste = IconButton(context, { c, p, x, y, s -> Icons.clipboard(c, p, x, y, s * 0.9f) }, { trHandler?.onTrPasteClip() })
+    private val send = IconButton(context, { c, p, x, y, s -> Icons.enter(c, p, x, y, s, EnterStyle.SEND) }, { trHandler?.onTrSend() })
+    private val close = TextView(context)
+
+    init {
+        orientation = HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dpi(6f), 0, dpi(2f), 0)
+
+        for (tv in listOf(source, swap, target)) {
+            tv.gravity = Gravity.CENTER
+            tv.textSize = 13f
+            tv.typeface = Typeface.DEFAULT_BOLD
+        }
+        swap.text = "⇄"
+        swap.textSize = 15f
+        swap.setOnClickListener { trHandler?.onTrSwap() }
+        source.setOnClickListener { trHandler?.onTrLangs() }
+        target.setOnClickListener { trHandler?.onTrLangs() }
+        langBox.orientation = HORIZONTAL
+        langBox.gravity = Gravity.CENTER_VERTICAL
+        langBox.addView(source, LayoutParams(dpi(34f), LayoutParams.MATCH_PARENT))
+        langBox.addView(swap, LayoutParams(dpi(28f), LayoutParams.MATCH_PARENT))
+        langBox.addView(target, LayoutParams(dpi(34f), LayoutParams.MATCH_PARENT))
+        addView(langBox, LayoutParams(LayoutParams.WRAP_CONTENT, dpi(34f)))
+
+        input.setPadding(dpi(10f), 0, dpi(10f), 0)
+        input.onCursor = { trHandler?.onTrCursor(it) }
+        input.onMessageTap = { trHandler?.onTrStatusTap() }
+        addView(input, LayoutParams(0, dpi(34f), 1f).apply {
+            marginStart = dpi(6f)
+            marginEnd = dpi(2f)
+        })
+        addView(paste, LayoutParams(dpi(40f), dpi(HEIGHT_DP)))
+        addView(send, LayoutParams(dpi(44f), dpi(HEIGHT_DP)))
+        close.text = "✕"
+        close.textSize = 15f
+        close.gravity = Gravity.CENTER
+        close.setOnClickListener { trHandler?.onTrClose() }
+        addView(close, LayoutParams(dpi(40f), dpi(HEIGHT_DP)))
+        render(state)
+    }
+
+    override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+        // balandlik qat'iy: holat xabari yoki matn uzunligi klaviatura oynasini kattalaştirmaydi
+        super.onMeasure(widthSpec, MeasureSpec.makeMeasureSpec(dpi(HEIGHT_DP), MeasureSpec.EXACTLY))
+    }
+
+    private fun dpi(v: Float): Int = dp(v).toInt()
+
+    private fun rounded(color: Int, r: Float) = GradientDrawable().apply {
+        setColor(color)
+        cornerRadius = dp(r)
+    }
+
+    fun applyTheme(t: KbTheme) {
+        theme = t
+        paste.theme = t
+        send.theme = t
+        render(state)
+    }
+
+    fun render(s: TrState) {
+        state = s
+        val t = theme
+        setBackgroundColor(t.background)
+        source.text = s.source
+        target.text = s.target
+        source.setTextColor(t.textSpecial)
+        swap.setTextColor(t.hint)
+        target.setTextColor(t.accent)
+        langBox.background = rounded(t.keySpecial, 10f)
+        close.setTextColor(t.hint)
+
+        input.background = rounded(t.key, 10f)
+        // holat matn örnida körinadi (qator balandligi özgarmaydi); yozilganda yoki bosilganda yo'qoladi
+        val color = if (s.error) 0xFFE5484D.toInt() else t.accent
+        input.setColors(t.text, t.hint, t.accent)
+        input.show(s.text, s.cursor, "Yozing yoki qöying…", s.status, color)
+        send.accent = s.text.isNotBlank()
+    }
+
+    companion object {
+        /** Tarjima qatorining qat'iy balandligi (dp). */
+        const val HEIGHT_DP = 40f
+    }
+}

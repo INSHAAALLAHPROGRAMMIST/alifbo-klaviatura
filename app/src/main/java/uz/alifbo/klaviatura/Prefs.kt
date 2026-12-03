@@ -54,6 +54,11 @@ class Prefs(private val context: Context) {
         get() = bool("hints", false)
         set(v) = putBool("hints", v)
 
+    /** Özbekça maxsus harflar (ö ş ğ; ў қ ғ ҳ) alohida tugmada; yo'q bo'lsa — boşqa harf ichida (sukut). */
+    var separateLetters: Boolean
+        get() = bool("separateLetters", false)
+        set(v) = putBool("separateLetters", v)
+
     /** O'zbek lotin maketi: Layouts.UZ_QWERTY / UZ_FAST (Tezkor) / UZ_ONE_HAND (Bir qo'l). */
     var uzLayout: Int
         get() = int("uzLayout", if (bool("uzFast", false)) Layouts.UZ_FAST else Layouts.UZ_QWERTY)
@@ -68,6 +73,21 @@ class Prefs(private val context: Context) {
     var clipboardEpoch: Int
         get() = int("clipEpoch", 0)
         set(v) = putInt("clipEpoch", v)
+
+    /** «A文» qatorining maqsadi (Translator.targets kodi). */
+    var trTarget: String
+        get() = Translator.knownTarget(sp.getString("trTarget", "uz") ?: "uz")
+        set(v) { sp.edit().putString("trTarget", v).apply() }
+
+    /** Kirish maydonlariga yozilgan parollarni shifrlab eslab qolish. */
+    var vaultAutoSave: Boolean
+        get() = bool("vaultAutoSave", true)
+        set(v) = putBool("vaultAutoSave", v)
+
+    /** Zaif parol yozilganda yoki yangi parol maydonida kuchli parol taklif qilish. */
+    var vaultSuggest: Boolean
+        get() = bool("vaultSuggest", true)
+        set(v) = putBool("vaultSuggest", v)
 
     /** Tahmin qatori (so'z takliflari). */
     var predict: Boolean

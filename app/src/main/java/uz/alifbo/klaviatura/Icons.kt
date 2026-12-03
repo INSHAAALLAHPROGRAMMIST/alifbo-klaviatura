@@ -125,6 +125,66 @@ object Icons {
         c.drawPath(place(clipboardTop, cx, cy, s), p)
     }
 
+    private val expandPath = Path().apply {
+        moveTo(0.2f, -0.75f); lineTo(0.75f, -0.75f); lineTo(0.75f, -0.2f)
+        moveTo(0.75f, -0.75f); lineTo(0.18f, -0.18f)
+        moveTo(-0.2f, 0.75f); lineTo(-0.75f, 0.75f); lineTo(-0.75f, 0.2f)
+        moveTo(-0.75f, 0.75f); lineTo(-0.18f, 0.18f)
+    }
+
+    /** Töliq ekranda oçiş belgisi: ikki tomonga oq. */
+    fun expand(c: Canvas, p: Paint, cx: Float, cy: Float, s: Float) {
+        stroke(p, s)
+        c.drawPath(place(expandPath, cx, cy, s), p)
+    }
+
+    private val keyPath = Path().apply {
+        addCircle(-0.48f, 0f, 0.36f, Path.Direction.CW)
+        moveTo(-0.12f, 0f); lineTo(0.92f, 0f)
+        moveTo(0.58f, 0f); lineTo(0.58f, 0.32f)
+        moveTo(0.82f, 0f); lineTo(0.82f, 0.26f)
+    }
+
+    /** Parollar belgisi: kalit. */
+    fun key(c: Canvas, p: Paint, cx: Float, cy: Float, s: Float) {
+        stroke(p, s)
+        p.strokeWidth = s * 0.1f
+        c.drawPath(place(keyPath, cx, cy, s), p)
+    }
+
+    private val diceBox = Path().apply {
+        addRoundRect(RectF(-0.8f, -0.8f, 0.8f, 0.8f), 0.25f, 0.25f, Path.Direction.CW)
+    }
+
+    /** Kuchli parol taklifi belgisi: o'yin toshi (tasodif). */
+    fun dice(c: Canvas, p: Paint, cx: Float, cy: Float, s: Float) {
+        stroke(p, s)
+        p.strokeWidth = s * 0.09f
+        c.drawPath(place(diceBox, cx, cy, s), p)
+        p.style = Paint.Style.FILL
+        val u = s / 2f
+        for ((x, y) in listOf(-0.38f to -0.38f, 0f to 0f, 0.38f to 0.38f)) c.drawCircle(cx + x * u, cy + y * u, 0.13f * u, p)
+    }
+
+    private val gearPath = Path().apply {
+        addCircle(0f, 0f, 0.62f, Path.Direction.CW)
+        addCircle(0f, 0f, 0.24f, Path.Direction.CW)
+        // sakkizta tiş
+        for (i in 0 until 8) {
+            val a = Math.PI / 4 * i
+            val x = kotlin.math.cos(a).toFloat()
+            val y = kotlin.math.sin(a).toFloat()
+            moveTo(x * 0.64f, y * 0.64f); lineTo(x * 0.92f, y * 0.92f)
+        }
+    }
+
+    /** Sozlamalar belgisi: tişli ğildirak. */
+    fun gear(c: Canvas, p: Paint, cx: Float, cy: Float, s: Float) {
+        stroke(p, s)
+        p.strokeWidth = s * 0.1f
+        c.drawPath(place(gearPath, cx, cy, s), p)
+    }
+
     fun globe(c: Canvas, p: Paint, cx: Float, cy: Float, s: Float) {
         stroke(p, s)
         p.strokeWidth = s * 0.075f

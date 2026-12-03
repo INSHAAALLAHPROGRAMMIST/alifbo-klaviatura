@@ -1,20 +1,27 @@
 package uz.alifbo.klaviatura
 
+import android.content.BroadcastReceiver
+import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.res.Configuration
 import android.inputmethodservice.InputMethodService
 import android.os.SystemClock
 import android.text.InputType
 import android.view.KeyEvent
 import android.view.View
+import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
+import androidx.core.content.ContextCompat
 import java.io.File
 
-class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler {
+class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler, TranslateHandler, EditorHandler, VaultHandler {
 
     private lateinit var prefs: Prefs
     private var root: KeyboardRoot? = null
@@ -40,6 +47,9 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler {
 
     private var lastAutoCorrect: AutoFix? = null
 
+    /** Maydonga qöyilgan tarjima: natija, asl matn va u belgilangan matndan boshlanganmi (qaytariş uçun). */
+    private class TrUndo(val result: String, val original: String, val fromSelection: Boolean)
+
     /** Foydalanuvchi qaytargan so'z: keyingi probelda qayta tuzatilmaydi. */
     private var suppressAutoFor: String? = null
     private var knownEpoch = 0
@@ -56,13 +66,68 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler {
     private val personals = HashMap<String, PersonalModel>()
     private val suggesters = HashMap<String, Suggester>()
 
-    // bufer (nusxalar tarixi) va tarjima
+    // bufer (nusxalar tarixi)
     private var clipboard: ClipboardStore? = null
     private var clipboardOn = true
     private var typedThisSession = false
     private var clipboardEpoch = 0
-    private var pendingTranslation: Pair<String, Boolean>? = null
     private val clipListener = ClipboardManager.OnPrimaryClipChangedListener { captureClipboard() }
+
+    // yozuv almaştiriş / tarjima qatori: tugmalar ilovaga emas, qatorga yozadi
+    private var trMode = false
+    private val trBuf = TextBuffer(Translator.MAX_CHARS)
+
+    // töliq ekran muharriri: tarjimada trBuf, aks holda ilova maydonidagi matn nusxasi
+    private var editorOpen = false
+    private val fieldBuf = TextBuffer(FIELD_MAX)
+
+    /** Muharrir oçilganda maydonda turgan matn (saqlaşda maydon özgarmaganini tekşiriş uçun). */
+    private var fieldOriginal: String? = null
+
+    /** Tugmalar yozadigan içki matn; null bölsa — to'ğridan-to'ğri ilovaga. */
+    private val box: TextBuffer?
+        get() = when {
+            trMode -> trBuf
+            editorOpen -> fieldBuf
+            else -> null
+        }
+    private var trFromClip = false
+    private var trUndo: TrUndo? = null
+
+    /** Matn belgilab ochilgan tarjima: natija belgilangan matn o'rniga yoziladi. */
+    private var trFromSel = false
+    private var trStatus: String? = null
+    private var trError = false
+
+    /** Tarjima ilovasidan qaytgan natija: (ilova, matn). Öşa ilova maydoniga qaytilganda qöyiladi. */
+    private var pendingTranslation: Pair<String, String>? = null
+
+    /** Tarjima ilovasiga uzatilgan matn: (ilova, matn). Natija qaytmasa, qator qayta oçilganda tiklanadi. */
+    private var appDraft: Pair<String, String>? = null
+
+    // parollar
+    private var fieldKind = FieldKind.OTHER
+    private var fieldPkg = ""
+    private var incognito = false
+    private var filledByVault = false
+    private var unlockInFlight = false
+    private var warnedNoLock = false
+
+    /** Oxirgi tark etilgan qisqa matn maydoni (login bo'lishi mumkin): (ilova, matn, vaqt). Faqat xotirada. */
+    private var lastUser: Triple<String, String, Long>? = null
+
+    /** Joriy kirish maydonidagi oxirgi ko'rilgan matn (faqat xotirada, maydon almashganda tozalanadi). */
+    private var liveText: String? = null
+
+    /** Login to'ldirilgach keyingi parol maydoniga yoziladigan parol: (ilova, parol, vaqt). */
+    private var queuedPass: Triple<String, String, Long>? = null
+    private var genPassword: String? = null
+    private var pendingVault: Pair<String, () -> Unit>? = null
+    private val screenOff = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            Vault.lock()
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -78,13 +143,31 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler {
         } catch (t: Throwable) {
             // bufer kuzatilmasa ham klaviatura ishlayveradi
         }
+        try {
+            ContextCompat.registerReceiver(this, screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED)
+        } catch (t: Throwable) {
+            // ombor baribir vaqt o'tib qulflanadi
+        }
     }
 
     override fun onCreateInputView(): View {
+        closeEditor(true)
         val r = KeyboardRoot(this, this)
         r.strip.onPick = { onSuggestion(it) }
-        r.strip.onTool = { if (it == 0) toggleClipboardPanel() else startTranslate() }
+        r.strip.onTool = { tool ->
+            when {
+                tool == 0 -> toggleClipboardPanel()
+                tool == 3 -> if (editorOpen) closeEditor(true) else openEditor()
+                // tarjima matni muharririda «A文» bosilsa — faqat yig'iladi, matn yöqolmaydi
+                tool == 1 && editorOpen && trMode -> closeEditor(true)
+                else -> {
+                    closeEditor(true)
+                    if (tool == 1) toggleTranslate() else toggleVaultPanel()
+                }
+            }
+        }
         r.strip.onClip = { pasteLatestClip() }
+        r.strip.onAction = { onStripAction(it) }
         root = r
         applyPrefs()
         applyLayout()
@@ -170,14 +253,19 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler {
         } else {
             captureClipboard()
             r.showClipboard(clipboardStore().sorted(), this)
+            updateSecureFlag()
         }
     }
 
     override fun onClipPaste(text: String) {
-        val ic = currentInputConnection ?: return
         typedThisSession = true
-        ic.commitText(text, 1)
         root?.hideClipboard()
+        if (box != null) {
+            insertIntoBox(text)
+            return
+        }
+        val ic = currentInputConnection ?: return
+        ic.commitText(text, 1)
         afterInput()
     }
 
@@ -204,25 +292,136 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler {
         refreshSuggestions()
     }
 
-    // ---------------------------------------------------------------- tarjima
+    // ---------------------------------------------------------------- yozuv almaştiriş va tarjima qatori
 
-    /**
-     * Belgilangan matnni (yoki maydondagi butun matnni) telefondagi tarjima ilovasiga uzatadi.
-     * Natija kelsa, maydonga qaytilganda o'sha matn o'rniga qo'yiladi.
-     */
-    private fun startTranslate() {
-        val ic = currentInputConnection ?: return
-        val selected = ic.getSelectedText(0)?.toString().orEmpty()
-        val whole = if (selected.isEmpty()) {
-            (ic.getTextBeforeCursor(5000, 0) ?: "").toString() + (ic.getTextAfterCursor(5000, 0) ?: "").toString()
-        } else ""
-        val text = selected.ifEmpty { whole }
-        if (text.isBlank()) {
-            Toast.makeText(this, "Tarjima uçun avval matn yozing yoki belgilang", Toast.LENGTH_SHORT).show()
+    private fun toggleTranslate() {
+        if (trMode) closeTranslate() else openTranslate()
+    }
+
+    private fun openTranslate() {
+        val r = root ?: return
+        if (fieldKind.isPassword) {
+            Toast.makeText(this, "Parol maydonida bu qator öçiq", Toast.LENGTH_SHORT).show()
             return
         }
-        val replaceAll = selected.isEmpty()
-        TranslateBridge.request { result -> pendingTranslation = result to replaceAll }
+        r.hideEmoji()
+        r.hideClipboard()
+        r.hideVault()
+        trMode = true
+        trBuf.clear()
+        // belgilangan matn bo'lsa — o'shani tarjima qilamiz, natija uning o'rniga qo'yiladi
+        val sel = try {
+            currentInputConnection?.getSelectedText(0)?.toString().orEmpty()
+        } catch (t: Throwable) {
+            ""
+        }
+        if (sel.isNotBlank()) trBuf.set(sel)
+        trFromSel = sel.isNotBlank()
+        trFromClip = false
+        trUndo = null
+        trStatus = null
+        trError = false
+        appDraft?.let { (pkg, text) ->
+            if (trBuf.isEmpty() && pkg == fieldPkg) trBuf.set(text)
+            appDraft = null
+        }
+        r.showTranslate(this)
+        r.keyboard.enterStyle = EnterStyle.SEND
+        boxAutoCap()
+        renderTranslate()
+        refreshSuggestions()
+    }
+
+    private fun closeTranslate() {
+        if (!trMode) return
+        editorOpen = false
+        trMode = false
+        trBuf.clear()
+        trUndo = null
+        trStatus = null
+        root?.hideTranslate()
+        root?.keyboard?.enterStyle = enter
+        updateAutoCap()
+        refreshSuggestions()
+    }
+
+    /** Tarjima qatori va (ochiq bo'lsa) to'liq ekran muharririni qayta chizadi. */
+    private fun renderTranslate() {
+        if (trMode) {
+            root?.trBar?.render(
+                TrState(trSourceName(), Translator.shortName(prefs.trTarget), trBuf.text, trStatus, trError, trBuf.cursor),
+            )
+        }
+        renderEditor()
+    }
+
+    private fun trSourceName(): String = if (trFromClip) "Avto" else langs[langIdx].short
+
+    /** Ichki matn o'zgardi: eski holat xabari (va qaytariş) endi mos emas. */
+    private fun boxChanged() {
+        if (trMode) {
+            trUndo = null
+            trStatus = null
+            trError = false
+            if (trBuf.isEmpty()) trFromClip = false
+        }
+        cursorMoved()
+    }
+
+    private fun cursorMoved() {
+        if (shift == Shift.ONCE) setShift(Shift.OFF)
+        boxAutoCap()
+        renderTranslate()
+        refreshSuggestions()
+    }
+
+    private fun boxAutoCap() {
+        val own = box ?: return
+        if (page != Page.LETTERS || shift == Shift.CAPS || !autoCapOn) return
+        if (!trMode) {
+            val info = currentInputEditorInfo ?: return
+            if (Punct.capMode(info.inputType) == Punct.CAP_NONE) return
+        }
+        val want = if (Punct.isSentenceStart(own.before())) Shift.ONCE else Shift.OFF
+        if (shift != want) setShift(want)
+    }
+
+    private fun keyEnterStyle(): EnterStyle = when {
+        editorOpen -> EnterStyle.RETURN
+        trMode -> EnterStyle.SEND
+        else -> enter
+    }
+
+    override fun onTrSend() {
+        val text = trBuf.text.trim()
+        if (text.isEmpty()) return
+        val target = prefs.trTarget
+        if (target == Translator.APP) {
+            sendToTranslatorApp(text)
+            return
+        }
+        // o'zbekcha yozuvlar orasida o'tkazish (kirill ⇄ yangi alifbo, eski lotin): telefonning o'zida
+        val local = Translator.offline(text, target) ?: return
+        if (local == text) {
+            trStatus = "Matn allaqachon shu yozuvda"
+            trError = false
+            renderTranslate()
+            return
+        }
+        insertTranslation(local, text)
+    }
+
+    /**
+     * Haqiqiy tarjima: klaviaturaning o'zi internetga chiqmaydi, matn telefondagi tarjima ilovasiga
+     * uzatiladi ([TranslateBridge]). Natija qaytsa, maydonga qaytilganda kursor joyiga qo'yiladi.
+     */
+    private fun sendToTranslatorApp(text: String) {
+        val pkg = fieldPkg
+        appDraft = pkg to text
+        TranslateBridge.request { result ->
+            pendingTranslation = pkg to result
+            appDraft = null
+        }
         try {
             startActivity(
                 Intent(this, TranslateActivity::class.java)
@@ -231,24 +430,661 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler {
             )
         } catch (t: Throwable) {
             TranslateBridge.cancel()
-            Toast.makeText(this, "Tarjima oynasi oçilmadi", Toast.LENGTH_SHORT).show()
+            appDraft = null
+            trStatus = "Tarjima oynasi oçilmadi"
+            trError = true
+            renderTranslate()
         }
     }
 
     private fun applyPendingTranslation() {
-        val (text, all) = pendingTranslation ?: return
+        val (pkg, text) = pendingTranslation ?: return
         val ic = currentInputConnection ?: return
+        // boşqa ilovaning maydoni yoki parol maydoni bolsa kutib turadi
+        if (pkg != fieldPkg || fieldKind.isPassword) return
         pendingTranslation = null
+        ic.commitText(text, 1)
+    }
+
+    /**
+     * Tayyor natija klaviatura içida emas, to'ğridan-to'ğri yozilayotgan maydonga yoziladi
+     * (belgilangan matn bo'lsa — uning o'rniga). Qatorda qisqa «qaytariş» xabari qoladi.
+     */
+    private fun insertTranslation(res: String, original: String) {
+        val ic = currentInputConnection
+        if (ic == null) {
+            // maydon yöq: natija yöqolmasin
+            try {
+                (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Matn", res))
+                trStatus = "Maydon yöq: natija nusxalandi"
+            } catch (t: Throwable) {
+                trStatus = "Maydon yöq, qöyib bölmadi"
+            }
+            trError = true
+            renderTranslate()
+            return
+        }
+        typedThisSession = true
+        lastAutoCorrect = null
+        spacing.reset()
+        ic.commitText(res, 1)
+        trUndo = TrUndo(res, original, trFromSel)
+        trFromSel = false
+        // yuborilgandan keyin yozilgan yangi matn saqlanadi
+        if (trBuf.text.trim() == original) {
+            trBuf.clear()
+            trFromClip = false
+        }
+        trStatus = "✓ Qöyildi · qaytariş"
+        trError = false
+        boxAutoCap()
+        renderTranslate()
+        refreshSuggestions()
+    }
+
+    /** Oxirgi qöyilgan tarjimani olib tashlab, asl matnni qaytaradi (kursor özgarmagan bölsa). */
+    private fun undoTranslation() {
+        val u = trUndo ?: return
+        val ic = currentInputConnection
+        val before = try {
+            ic?.getTextBeforeCursor(u.result.length, 0)?.toString()
+        } catch (t: Throwable) {
+            null
+        }
+        if (ic == null || before != u.result) {
+            trUndo = null
+            trStatus = "Qaytarib bölmadi: matn özgargan"
+            trError = true
+            renderTranslate()
+            return
+        }
+        ic.deleteSurroundingText(u.result.length, 0)
+        spacing.reset()
+        trUndo = null
+        if (u.fromSelection) {
+            ic.commitText(u.original, 1)
+            trStatus = "↩ Qaytarildi"
+        } else {
+            trBuf.set(u.original)
+            trStatus = null
+        }
+        trError = false
+        trFromSel = false
+        boxAutoCap()
+        renderTranslate()
+        refreshSuggestions()
+    }
+
+    override fun onTrClose() {
+        closeTranslate()
+    }
+
+    override fun onTrLangs() {
+        root?.showTrLangs(
+            langs,
+            langIdx,
+            prefs.trTarget,
+            onSource = { i ->
+                root?.hideTrLangs()
+                // manba tili qöldan tanlandi: «Avto» (buferdan aniqlaş) bekor
+                trFromClip = false
+                if (i != langIdx) setLanguage(i) else renderTranslate()
+            },
+            onTarget = { code ->
+                prefs.trTarget = code
+                trUndo = null
+                trStatus = null
+                trError = false
+                root?.hideTrLangs()
+                renderTranslate()
+            },
+        )
+    }
+
+    /** Yozuv yönalişini almaştiradi: lotin ⇄ kirill (klaviatura tili ham mos özgaradi). */
+    override fun onTrSwap() {
+        val tgt = prefs.trTarget
+        val i = if (tgt == Translator.APP) -1 else langs.indexOf(Lang.byId(tgt))
+        if (i < 0) {
+            trStatus = if (tgt == Translator.APP) {
+                "Almaştiriş faqat özbek yozuvlari orasida"
+            } else {
+                "Bu yozuv klaviaturada yöq: tilni tanlang"
+            }
+            trError = false
+            renderTranslate()
+            return
+        }
+        prefs.trTarget = if (tgt == "uz") "uzc" else "uz"
+        trUndo = null
+        trFromClip = false
+        trStatus = null
+        trError = false
+        setLanguage(i)
+    }
+
+    override fun onTrPasteClip() {
+        pasteIntoBox()
+    }
+
+    override fun onTrCursor(position: Int) {
+        trBuf.moveTo(position)
+        cursorMoved()
+    }
+
+    override fun onTrStatusTap() {
+        if (trUndo != null) {
+            undoTranslation()
+            return
+        }
+        // oddiy xabar: yopiladi, yozilgan matn qaytib körinadi
+        trStatus = null
+        trError = false
+        renderTranslate()
+    }
+
+    // ---------------------------------------------------------------- ichki matnga qo'yish
+
+    /** Tizim buferidagi matn (bo'lmasa — tarixdagi oxirgisi) va u maxfiy deb belgilanganmi. */
+    private fun currentClip(): Pair<String, Boolean>? {
+        try {
+            val clip = (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).primaryClip
+            if (clip != null && clip.itemCount > 0) {
+                val text = clip.getItemAt(0).coerceToText(this)?.toString()
+                val secret = clip.description?.extras?.getBoolean("android.content.extra.IS_SENSITIVE", false) == true
+                if (!text.isNullOrEmpty()) return text to secret
+            }
+        } catch (t: Throwable) {
+            // tarixdagisini ko'ramiz
+        }
+        val saved = clipboardStore().latest()?.text
+        return if (saved.isNullOrEmpty()) null else saved to false
+    }
+
+    private fun pasteIntoBox() {
+        if (box == null) return
+        val clip = currentClip()
+        if (clip == null) {
+            notice("Buferda matn yöq")
+            return
+        }
+        if (trMode && clip.second) {
+            notice("Maxfiy nusxa bu qatorga qöyilmaydi")
+            return
+        }
+        insertIntoBox(clip.first)
+    }
+
+    /** Matnni kursor joyiga qo'yadi. */
+    private fun insertIntoBox(text: String) {
+        val own = box ?: return
+        val added = own.paste(text)
+        // matnning kamida yarmi qo'yilgan bo'lsa, manba tilini xizmat o'zi aniqlaydi
+        if (trMode && added > 0 && added >= own.length - added) {
+            trFromClip = true
+            trFromSel = false
+        }
+        boxChanged()
+        if (added < text.length) toast("Matn juda uzun: faqat boş qismi qöyildi")
+    }
+
+    private fun notice(message: String) {
+        if (trMode && !editorOpen) {
+            trStatus = message
+            trError = false
+            renderTranslate()
+        } else {
+            toast(message)
+        }
+    }
+
+    private fun toast(message: String) {
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun copyText(text: String): Boolean = try {
+        (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Matn", text))
+        true
+    } catch (t: Throwable) {
+        false
+    }
+
+    // ---------------------------------------------------------------- to'liq ekran muharriri
+
+    /** Qatordagi to'liq ekran tugmasi: matn uzun bo'lganda (yoki muharrir ochiq turganda). */
+    private fun canExpand(ic: InputConnection?): Boolean {
+        if (editorOpen) return true
+        if (trMode) return trBuf.length > EXPAND_TRANSLATE || trBuf.text.contains('\n')
+        if (fieldKind.isPassword || ic == null) return false
+        val info = currentInputEditorInfo ?: return false
+        if (info.inputType and InputType.TYPE_MASK_CLASS != InputType.TYPE_CLASS_TEXT) return false
+        return try {
+            val before = ic.getTextBeforeCursor(EXPAND_FIELD, 0) ?: ""
+            val after = ic.getTextAfterCursor(EXPAND_FIELD, 0) ?: ""
+            before.length + after.length >= EXPAND_FIELD || before.contains('\n') || after.contains('\n')
+        } catch (t: Throwable) {
+            false
+        }
+    }
+
+    /** Ilova maydonidagi butun matn va kursor o'rni; to'liq o'qib bo'lmasa — null. */
+    private fun readField(ic: InputConnection): Pair<String, Int>? = try {
+        val before = ic.getTextBeforeCursor(FIELD_MAX, 0)?.toString()
+        val selected = ic.getSelectedText(0)?.toString().orEmpty()
+        val after = ic.getTextAfterCursor(FIELD_MAX, 0)?.toString()
+        if (before == null || after == null) {
+            null
+        } else {
+            val full = before + selected + after
+            val whole = fieldText(ic)
+            if (full.length >= FIELD_MAX || (whole != null && whole.length > full.length)) {
+                null
+            } else {
+                full to before.length + selected.length
+            }
+        }
+    } catch (t: Throwable) {
+        null
+    }
+
+    private fun openEditor() {
+        val r = root ?: return
+        if (editorOpen || fieldKind.isPassword) return
+        if (!trMode) {
+            val ic = currentInputConnection ?: return
+            val field = readField(ic)
+            if (field == null) {
+                toast("Bu maydondagi matnni töliq öqib bölmadi")
+                return
+            }
+            fieldOriginal = field.first
+            fieldBuf.set(field.first, field.second)
+        }
+        r.hideEmoji()
+        r.hideClipboard()
+        r.hideVault()
+        r.hideTrLangs()
+        updateSecureFlag()
+        editorOpen = true
+        spacing.reset()
+        lastAutoCorrect = null
+        r.showEditor(this)
+        r.keyboard.enterStyle = keyEnterStyle()
+        boxAutoCap()
+        renderTranslate()
+        refreshSuggestions()
+    }
+
+    private fun closeEditor(apply: Boolean) {
+        if (!editorOpen) return
+        editorOpen = false
+        root?.hideEditor()
+        if (!trMode) {
+            if (apply) applyField()
+            fieldOriginal = null
+            fieldBuf.clear()
+        }
+        root?.keyboard?.enterStyle = keyEnterStyle()
+        updateAutoCap()
+        renderTranslate()
+        refreshSuggestions()
+    }
+
+    /** Tahrirlangan matnni maydonga yozadi: faqat o'zgargan qismi almashtiriladi. */
+    private fun applyField() {
+        val original = fieldOriginal ?: return
+        val edited = fieldBuf.text
+        val ic = currentInputConnection
+        val now = if (ic == null) null else readField(ic)?.first
+        if (ic == null || now != original) {
+            // maydon almashgan yoki o'zgargan: ustidan yozmaymiz, matn ham yo'qolmaydi
+            if (edited != original && copyText(edited)) toast("Maydon özgargan: tahrirlangan matn nusxalandi")
+            return
+        }
+        val change = TextChange.between(original, edited)
         ic.beginBatchEdit()
-        if (all) ic.performContextMenuAction(android.R.id.selectAll)
+        if (change != null) {
+            ic.setSelection(change.start, change.end)
+            ic.commitText(change.insert, 1)
+        }
+        ic.setSelection(fieldBuf.cursor, fieldBuf.cursor)
+        ic.endBatchEdit()
+        typedThisSession = true
+        spacing.reset()
+        lastAutoCorrect = null
+    }
+
+    private fun renderEditor() {
+        if (!editorOpen) return
+        val own = box ?: return
+        val title = if (trMode) {
+            "${trSourceName()} → ${Translator.shortName(prefs.trTarget)} · ${own.length}/${Translator.MAX_CHARS}"
+        } else {
+            "Tahrirlaş · ${own.length} belgi"
+        }
+        root?.editor?.render(EditorState(title, own.text, own.cursor, trMode))
+    }
+
+    override fun onEditorDone() {
+        closeEditor(true)
+    }
+
+    override fun onEditorCancel() {
+        closeEditor(false)
+    }
+
+    override fun onEditorPaste() {
+        pasteIntoBox()
+    }
+
+    override fun onEditorCopy() {
+        val text = box?.text
+        if (!text.isNullOrEmpty() && copyText(text)) toast("✓ Nusxalandi")
+    }
+
+    override fun onEditorSend() {
+        closeEditor(true)
+        onTrSend()
+    }
+
+    override fun onEditorCursor(position: Int) {
+        box?.moveTo(position)
+        cursorMoved()
+    }
+
+    /** Muharrir ekranni egallaganda ilova oynasi siljimaydi, teginishlar esa muharrirga boradi. */
+    override fun onComputeInsets(outInsets: InputMethodService.Insets) {
+        super.onComputeInsets(outInsets)
+        val r = root ?: return
+        if (!r.isEditorShown || r.height == 0) return
+        val at = IntArray(2)
+        r.getLocationInWindow(at)
+        val top = at[1] + r.editorHeight
+        outInsets.contentTopInsets = top
+        outInsets.visibleTopInsets = top
+        outInsets.touchableInsets = InputMethodService.Insets.TOUCHABLE_INSETS_REGION
+        outInsets.touchableRegion.set(at[0], at[1], at[0] + r.width, at[1] + r.height)
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_BACK && editorOpen && isInputViewShown) {
+            event.startTracking()
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        // «Orqaga» avval muharrirni yopadi (matn saqlanadi), klaviaturani emas
+        if (keyCode == KeyEvent.KEYCODE_BACK && editorOpen && isInputViewShown) {
+            closeEditor(true)
+            return true
+        }
+        return super.onKeyUp(keyCode, event)
+    }
+
+    // ---------------------------------------------------------------- parollar
+
+    private fun appLabel(pkg: String): String = try {
+        packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+    } catch (t: Throwable) {
+        pkg
+    }
+
+    private fun fieldText(ic: InputConnection): String? = try {
+        ic.getExtractedText(ExtractedTextRequest(), 0)?.text?.toString()
+            ?: run {
+                val b = ic.getTextBeforeCursor(1000, 0)
+                val a = ic.getTextAfterCursor(1000, 0)
+                if (b == null && a == null) null else "${b ?: ""}${a ?: ""}"
+            }
+    } catch (t: Throwable) {
+        null
+    }
+
+    /** Maydondagi butun matnni [text] bilan almashtiradi. */
+    private fun replaceField(ic: InputConnection, text: String) {
+        val len = fieldText(ic)?.length ?: 0
+        ic.beginBatchEdit()
+        ic.finishComposingText()
+        if (len > 0) ic.setSelection(0, len)
         ic.commitText(text, 1)
         ic.endBatchEdit()
     }
 
+    /**
+     * Kirish maydonidagi matnni xotirada kuzatib boradi: maydondan chiqilganda ulanish allaqachon
+     * yopilgan bo'lishi mumkin, shuning uchun oxirgi ko'rilgan holat ishlatiladi.
+     */
+    private fun trackField() {
+        if (fieldKind == FieldKind.OTHER || fieldPkg.isEmpty() || fieldPkg == packageName) return
+        val ic = currentInputConnection ?: return
+        fieldText(ic)?.let { liveText = it }
+    }
+
+    /** Maydondan chiqilganda: login bo'lsa eslab turadi, parol bo'lsa (login bilan birga) shifrlab saqlaydi. */
+    private fun captureCredential() {
+        if (fieldKind == FieldKind.OTHER || fieldPkg.isEmpty() || fieldPkg == packageName) return
+        if (incognito || unlockInFlight || !prefs.vaultAutoSave) return
+        val fresh = currentInputConnection?.let { fieldText(it) }
+        val text = fresh?.takeIf { it.isNotEmpty() } ?: liveText ?: return
+        val now = System.currentTimeMillis()
+        when (fieldKind) {
+            FieldKind.USER, FieldKind.SHORT_TEXT -> {
+                val t = text.trim()
+                if (t.isNotEmpty() && t.length <= 100 && '\n' !in t) lastUser = Triple(fieldPkg, t, now)
+            }
+            FieldKind.PASSWORD, FieldKind.NEW_PASSWORD -> {
+                if (filledByVault || text.length < 4 || text.length > 200) return
+                val user = lastUser?.takeIf { it.first == fieldPkg && now - it.third < 10 * 60_000L }?.second ?: ""
+                rememberCredential(user, text)
+            }
+            else -> {}
+        }
+    }
+
+    private fun rememberCredential(user: String, pass: String) {
+        try {
+            if (Vault.isSaved(this, fieldPkg, user, pass)) return
+            Vault.remember(this, Cred(Vault.newId(), fieldPkg, appLabel(fieldPkg), user, pass, System.currentTimeMillis()))
+            Toast.makeText(this, "Söz parolni şifrlab eslab qoldi", Toast.LENGTH_SHORT).show()
+        } catch (e: VaultCrypto.NoScreenLock) {
+            if (!warnedNoLock) {
+                warnedNoLock = true
+                Toast.makeText(this, "Parolni saqlaş uçun telefonda ekran qulfi (PIN) kerak", Toast.LENGTH_LONG).show()
+            }
+        } catch (t: Throwable) {
+            // saqlanmadi — yozishga xalaqit bermaydi
+        }
+    }
+
+    /** Ombor ochiq bo'lsa [action]; bo'lmasa telefon qulfini so'raydi va klaviatura qayta ochilganda bajaradi. */
+    private fun withVault(action: () -> Unit) {
+        when (Vault.tryOpen(this)) {
+            Vault.Open.OPEN -> action()
+            Vault.Open.NEED_AUTH -> {
+                pendingVault = fieldPkg to action
+                unlockInFlight = true
+                VaultBridge.requestUnlock(this) { ok -> onUnlockResult(ok) }
+            }
+            Vault.Open.NO_LOCK -> Toast.makeText(this, "Parollar uçun avval telefonda ekran qulfini (PIN yoki grafik kalit) qöying", Toast.LENGTH_LONG).show()
+            Vault.Open.BROKEN -> Toast.makeText(this, "Parollar kaliti bekor bölgan (ekran qulfi öçirilganmi?). Sozlamalardan zaxiradan tiklang.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /** Qulf ochildi: ombor ochiladi, kutilgan amal klaviatura qayta ko'ringanda bajariladi. */
+    private fun onUnlockResult(ok: Boolean) {
+        if (ok) {
+            Vault.tryOpen(applicationContext)
+        } else {
+            pendingVault = null
+        }
+    }
+
+    private fun vaultState(note: String? = null): VaultState {
+        val g = genPassword ?: PasswordGen.generate().also { genPassword = it }
+        val all = Vault.all()
+        return VaultState(Vault.isOpen, all.filter { it.app == fieldPkg }, all.filter { it.app != fieldPkg }, g, note)
+    }
+
+    private fun showVaultPanel() {
+        val r = root ?: return
+        closeEditor(true)
+        closeTranslate()
+        r.showVault(vaultState(), this)
+        updateSecureFlag()
+    }
+
+    private fun toggleVaultPanel() {
+        val r = root ?: return
+        if (r.isVaultShown) {
+            r.hideVault()
+            updateSecureFlag()
+            return
+        }
+        // telefon yaqinda ochilgan bo'lsa, so'roqsiz ochiladi; aks holda panel "Oçiş" tugmasi bilan chiqadi
+        val note = when (Vault.tryOpen(this)) {
+            Vault.Open.NO_LOCK -> "Parollarni saqlaş uçun telefonda ekran qulfi (PIN yoki grafik kalit) kerak."
+            Vault.Open.BROKEN -> "Ombor kaliti bekor bölgan: Söz sozlamalaridan zaxira nusxadan tiklang."
+            else -> null
+        }
+        closeTranslate()
+        r.showVault(vaultState(note), this)
+        updateSecureFlag()
+    }
+
+    private fun refreshVaultPanel() {
+        root?.updateVault(vaultState())
+    }
+
+    override fun onVaultFill(c: Cred) {
+        fillCred(c)
+    }
+
+    private fun fillCred(c: Cred) {
+        val ic = currentInputConnection ?: return
+        root?.hideVault()
+        updateSecureFlag()
+        typedThisSession = true
+        if (fieldKind.isPassword) {
+            replaceField(ic, c.pass)
+            filledByVault = true
+        } else {
+            if (c.user.isNotEmpty()) replaceField(ic, c.user)
+            if (c.pass.isNotEmpty()) queuedPass = Triple(fieldPkg, c.pass, System.currentTimeMillis())
+            val action = (currentInputEditorInfo?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION
+            if (action == EditorInfo.IME_ACTION_NEXT) ic.performEditorAction(action)
+        }
+        updateAutoCap()
+        refreshSuggestions()
+    }
+
+    override fun onVaultDelete(c: Cred) {
+        try {
+            Vault.delete(this, c.id)
+        } catch (t: Throwable) {
+            // o'chmadi
+        }
+        refreshVaultPanel()
+        refreshSuggestions()
+    }
+
+    override fun onVaultUseGenerated(password: String) {
+        val ic = currentInputConnection ?: return
+        root?.hideVault()
+        updateSecureFlag()
+        typedThisSession = true
+        if (fieldKind.isPassword) replaceField(ic, password) else ic.commitText(password, 1)
+        refreshSuggestions()
+    }
+
+    override fun onVaultRegenerate() {
+        genPassword = PasswordGen.generate()
+        refreshVaultPanel()
+        refreshSuggestions()
+    }
+
+    override fun onVaultUnlock() {
+        withVault { showVaultPanel() }
+    }
+
+    override fun onVaultLock() {
+        Vault.lock()
+        refreshVaultPanel()
+        refreshSuggestions()
+    }
+
+    /** Kirish maydonlarida qatordagi tugmalar: saqlangan parol va (ba'zan) kuchli parol taklifi. */
+    private fun credentialActions(ic: InputConnection?): List<StripAction> {
+        if (!fieldKind.isLogin || fieldPkg.isEmpty() || fieldPkg == packageName) return emptyList()
+        val list = ArrayList<StripAction>(2)
+        if (Vault.isOpen) {
+            val mine = Vault.forApp(fieldPkg)
+            if (mine.size == 1) {
+                list.add(StripAction(ACT_FILL, StripAction.ICON_KEY, mine[0].user.ifEmpty { "Saqlangan parol" }))
+            } else if (mine.size > 1) {
+                list.add(StripAction(ACT_OPEN, StripAction.ICON_KEY, "${mine.size} ta saqlangan kiriş"))
+            }
+        } else if (Vault.hasEntriesFor(this, fieldPkg)) {
+            list.add(StripAction(ACT_OPEN, StripAction.ICON_KEY, "Saqlangan parol"))
+        }
+        if (fieldKind.isPassword && prefs.vaultSuggest) {
+            val typed = liveText ?: (if (ic != null) fieldText(ic).orEmpty() else "")
+            val g = genPassword
+            val weak = typed.length >= 4 && typed != g && PasswordGen.strength(typed) <= 2
+            if ((fieldKind == FieldKind.NEW_PASSWORD && typed.isEmpty()) || weak) {
+                val p = g ?: PasswordGen.generate().also { genPassword = it }
+                list.add(StripAction(ACT_GEN, StripAction.ICON_DICE, if (weak) "Kuçliroq: $p" else p, accent = true))
+            }
+        }
+        return list
+    }
+
+    private fun onStripAction(id: Int) {
+        when (id) {
+            ACT_FILL -> withVault {
+                val mine = Vault.forApp(fieldPkg)
+                if (mine.size == 1) fillCred(mine[0]) else showVaultPanel()
+            }
+            ACT_OPEN -> withVault {
+                val mine = Vault.forApp(fieldPkg)
+                if (mine.size == 1) fillCred(mine[0]) else showVaultPanel()
+            }
+            ACT_GEN -> genPassword?.let { onVaultUseGenerated(it) }
+        }
+    }
+
+    /** Parol maydonida va parollar panelida klaviatura oynasini ekran rasmi/yozuvidan yashiradi. */
+    private fun updateSecureFlag() {
+        val w = window?.window ?: return
+        val secure = fieldKind.isPassword || root?.isVaultShown == true
+        try {
+            if (secure) w.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else w.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } catch (t: Throwable) {
+            // ba'zi tizimlarda IME oynasiga ruxsat yo'q
+        }
+    }
+
+    // ---------------------------------------------------------------- kirish
+
     override fun onEvaluateFullscreenMode(): Boolean = false
+
+    override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
+        super.onStartInput(attribute, restarting)
+        val pkg = attribute.packageName ?: ""
+        if (pkg != fieldPkg) genPassword = null
+        fieldPkg = pkg
+        fieldKind = if (attribute.inputType == InputType.TYPE_NULL) FieldKind.OTHER else FieldKind.of(attribute)
+        incognito = attribute.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0
+        if (!restarting) {
+            filledByVault = false
+            liveText = null
+        }
+    }
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        unlockInFlight = false
         loadLangs()
         if (prefs.personalEpoch != knownEpoch) {
             knownEpoch = prefs.personalEpoch
@@ -265,14 +1101,40 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler {
         if (!restarting) typedThisSession = false
         clipboardOn = prefs.clipboardHistory && !isSensitiveField(info)
         configurePrediction(info)
+        if (!restarting || fieldKind.isPassword) closeEditor(true)
+        if (fieldKind.isPassword) closeTranslate()
         root?.hideEmoji()
         root?.hideClipboard()
+        root?.hideVault()
         applyPrefs()
         applyLayout()
-        applyPendingTranslation()
         captureClipboard()
+        applyPendingTranslation()
+        fillQueuedPassword()
+        runPendingVault()
+        trackField()
+        updateSecureFlag()
         updateAutoCap()
         refreshSuggestions()
+    }
+
+    /** Login to'ldirilib "Keyingi" bosilgan bo'lsa, parol maydoniga parolni yozadi. */
+    private fun fillQueuedPassword() {
+        val (pkg, pass, time) = queuedPass ?: return
+        if (!fieldKind.isPassword) return
+        queuedPass = null
+        if (pkg != fieldPkg || System.currentTimeMillis() - time > 20_000L) return
+        val ic = currentInputConnection ?: return
+        if (!fieldText(ic).isNullOrEmpty()) return
+        ic.commitText(pass, 1)
+        filledByVault = true
+    }
+
+    private fun runPendingVault() {
+        val (pkg, action) = pendingVault ?: return
+        if (!Vault.isOpen) return
+        pendingVault = null
+        if (pkg == fieldPkg) action()
     }
 
     /** Parol maydonlarida bufer taklif qilinmaydi. */
@@ -286,13 +1148,18 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler {
     }
 
     override fun onFinishInput() {
+        closeEditor(true)
+        captureCredential()
         savePersonal()
         super.onFinishInput()
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        closeEditor(true)
+        closeTranslate()
         root?.hideEmoji()
         root?.hideClipboard()
+        root?.hideVault()
         super.onFinishInputView(finishingInput)
     }
 
@@ -304,6 +1171,12 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler {
         } catch (t: Throwable) {
             // e'tiborsiz
         }
+        try {
+            unregisterReceiver(screenOff)
+        } catch (t: Throwable) {
+            // ro'yxatda yo'q
+        }
+        Vault.lock()
         super.onDestroy()
     }
 
@@ -322,7 +1195,8 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler {
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         selActive = newSelStart != newSelEnd
-        refreshSuggestions()
+        trackField()
+        if (box == null) refreshSuggestions()
     }
 
     // ---------------------------------------------------------------- sozlamalar
@@ -354,9 +1228,13 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler {
         k.langName = lang.label
         k.langShorts = langs.map { it.short }
         k.shift = shift
-        k.enterStyle = enter
+        k.enterStyle = keyEnterStyle()
         k.setLayout(
-            if (page == Page.LETTERS) Layouts.letters(lang, prefs.numberRow, prefs.uzLayout) else Layouts.symbols(page),
+            if (page == Page.LETTERS) {
+                Layouts.letters(lang, prefs.numberRow, prefs.uzLayout, prefs.separateLetters)
+            } else {
+                Layouts.symbols(page)
+            },
         )
     }
 
@@ -387,6 +1265,10 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler {
      * maydonlar) doim 0 bo'ladi.
      */
     private fun updateAutoCap() {
+        if (box != null) {
+            boxAutoCap()
+            return
+        }
         if (page != Page.LETTERS || shift == Shift.CAPS || !autoCapOn) return
         val info = currentInputEditorInfo ?: return
         val ic = currentInputConnection ?: return
@@ -512,18 +1394,38 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler {
 
     private fun refreshSuggestions() {
         val strip = root?.strip ?: return
-        val before = try {
-            currentInputConnection?.getTextBeforeCursor(80, 0)
+        val ic = currentInputConnection
+        val own = box
+        strip.expandable = canExpand(ic)
+        // kirish maydonlarida: saqlangan parol va kuchli parol taklifi (takliflar o'rnida)
+        val acts = if (own != null) emptyList() else try {
+            credentialActions(ic)
         } catch (t: Throwable) {
-            null
+            emptyList()
+        }
+        strip.actions = acts
+        if (acts.isNotEmpty()) {
+            strip.clipText = null
+            clearStrip(strip)
+            return
+        }
+        val before: CharSequence? = if (own != null) {
+            own.before().takeLast(80)
+        } else {
+            try {
+                ic?.getTextBeforeCursor(80, 0)
+            } catch (t: Throwable) {
+                null
+            }
         }
         // yozish boshlanmagan bo'lsa: oxirgi nusxa (takliflar o'rnida)
-        strip.clipText = try {
+        strip.clipText = if (own != null) null else try {
             clipSuggestion(before)
         } catch (t: Throwable) {
             null
         }
-        if (!predictOn || page != Page.LETTERS) {
+        val predicting = if (own != null) prefs.predict else predictOn
+        if (!predicting || page != Page.LETTERS) {
             clearStrip(strip)
             return
         }
@@ -536,7 +1438,7 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler {
             val style = Suggester.capStyle(ctx.prefix, shift)
             val sug = suggesterFor(langs[langIdx])
             val words = sug.suggest(ctx, style, 3, fuzzyOn)
-            val auto = if (autoCorrectOn && ctx.prefix.length >= 2 && ctx.prefix != suppressAutoFor) {
+            val auto = if (own == null && autoCorrectOn && ctx.prefix.length >= 2 && ctx.prefix != suppressAutoFor) {
                 sug.autoCorrect(ctx, fuzzyOn)?.let { Suggester.caseLike(it, ctx.prefix) }
             } else null
             if (auto != null && auto != ctx.prefix) {
@@ -612,6 +1514,12 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler {
 
     private fun onSuggestion(index: Int) {
         val word = stripCommit.getOrNull(index) ?: return
+        val own = box
+        if (own != null) {
+            own.pick(word)
+            boxChanged()
+            return
+        }
         val ic = currentInputConnection ?: return
         lastAutoCorrect = null
         typedThisSession = true
@@ -668,10 +1576,16 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler {
     // ---------------------------------------------------------------- KeyboardListener
 
     override fun onText(text: String) {
+        if (page != Page.LETTERS) symTyped = true
+        val own = box
+        if (own != null) {
+            if (own.type(text, spacing.autoSpace)) leaveSymbols()
+            boxChanged()
+            return
+        }
         val ic = currentInputConnection ?: return
         lastAutoCorrect = null
         typedThisSession = true
-        if (page != Page.LETTERS) symTyped = true
         val p = text.singleOrNull()
         if (p == null || !isPunct(p) || selActive) {
             spacing.reset()
@@ -693,6 +1607,13 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler {
     }
 
     override fun onSpace() {
+        val own = box
+        if (own != null) {
+            own.space()
+            leaveSymbols()
+            boxChanged()
+            return
+        }
         val ic = currentInputConnection ?: return
         lastAutoCorrect = null
         typedThisSession = true
@@ -712,6 +1633,12 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler {
     }
 
     override fun onDelete() {
+        val own = box
+        if (own != null) {
+            own.delete()
+            boxChanged()
+            return
+        }
         val ic = currentInputConnection ?: return
         typedThisSession = true
         spacing.reset()
@@ -727,7 +1654,51 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler {
         refreshSuggestions()
     }
 
+    /** Öçiriş tugmasi bosib turilganda çiqqan ⓧ: maydondagi (yoki klaviatura içidagi qatordagi) butun matn öçadi. */
+    override fun onClearAll() {
+        val own = box
+        if (own != null) {
+            own.clear()
+            boxChanged()
+            return
+        }
+        val ic = currentInputConnection ?: return
+        typedThisSession = true
+        spacing.reset()
+        lastAutoCorrect = null
+        try {
+            ic.beginBatchEdit()
+            try {
+                if (!ic.getSelectedText(0).isNullOrEmpty()) ic.commitText("", 1)
+                ic.deleteSurroundingText(CLEAR_MAX, CLEAR_MAX)
+            } finally {
+                ic.endBatchEdit()
+            }
+            // ba'zi maydonlar (veb, o'ziga xos muharrirlar) bunday keng öçirişni bajarmaydi: hammasini belgilab öçiriş
+            val left = ic.getTextBeforeCursor(1, 0)
+            val right = ic.getTextAfterCursor(1, 0)
+            if (!left.isNullOrEmpty() || !right.isNullOrEmpty()) {
+                ic.performContextMenuAction(android.R.id.selectAll)
+                ic.commitText("", 1)
+            }
+        } catch (t: Throwable) {
+            // maydon javob bermadi: keyingi bosişda qayta urinib köriladi
+        }
+        updateAutoCap()
+        refreshSuggestions()
+    }
+
     override fun onEnter() {
+        if (editorOpen) {
+            box?.newline()
+            leaveSymbols()
+            boxChanged()
+            return
+        }
+        if (trMode) {
+            onTrSend()
+            return
+        }
         val info = currentInputEditorInfo ?: return
         val ic = currentInputConnection ?: return
         lastAutoCorrect = null
@@ -784,6 +1755,14 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler {
         setLanguage((langIdx + step + langs.size) % langs.size)
     }
 
+    override fun onSettings() {
+        try {
+            startActivity(Intent(this, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (t: Throwable) {
+            // sozlamalar oçilmadi
+        }
+    }
+
     override fun onLanguagePick(index: Int) {
         if (index < 0) {
             (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()
@@ -798,6 +1777,7 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler {
         if (page != Page.LETTERS) page = Page.LETTERS
         applyLayout()
         updateAutoCap()
+        renderTranslate()
         refreshSuggestions()
     }
 
@@ -808,8 +1788,22 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler {
     private companion object {
         const val CLIPBOARD_FILE = "clipboard.txt"
 
+        /** Muharrirda oçiladigan matnning eng katta uzunligi. */
+        const val FIELD_MAX = 50_000
+
+        /** Hammasini öçirişda maydon ikki tomonidan shuncha belgigaça öçiriladi (Int.MAX_VALUE ba'zi maydonlarda to'lib ketadi). */
+        const val CLEAR_MAX = 1_000_000
+
+        /** Töliq ekran tugmasi şu uzunlikdan boşlab (yoki yangi qator bölsa) çiqadi. */
+        const val EXPAND_FIELD = 60
+        const val EXPAND_TRANSLATE = 20
+
         /** Shu vaqt ichida nusxalangan matn yozish boshida taklif qilinadi. */
         const val CLIP_FRESH_MS = 15 * 60 * 1000L
+
+        const val ACT_FILL = 1
+        const val ACT_OPEN = 2
+        const val ACT_GEN = 3
 
         /** Gap boshini aniqlash uchun kursordan oldingi shuncha belgi o'qiladi. */
         const val CAP_LOOKBACK = 80

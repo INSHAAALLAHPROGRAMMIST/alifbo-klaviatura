@@ -17,6 +17,7 @@ import android.view.View
 import androidx.core.graphics.ColorUtils
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.min
 
 interface KeyboardListener {
     fun onText(text: String)
@@ -32,6 +33,12 @@ interface KeyboardListener {
     fun onLanguagePick(index: Int)
     fun onEmoji()
     fun onLanguageSwipe(step: Int)
+
+    /** Öçiriş tugmasi bosib turilganda çiqqan ⓧ tugmasi: maydondagi butun matnni öçirişi kerak. */
+    fun onClearAll() {}
+
+    /** Globus oynasidagi ⚙: klaviatura sozlamalarini oçiş. */
+    fun onSettings() {}
 }
 
 /** Klaviaturaning o'zi: tugmalar Canvas'da chiziladi, teginishlar shu yerda qayta ishlanadi. */
@@ -53,6 +60,9 @@ class KeyboardView(context: Context) : View(context) {
         var anchorX = 0f
         var repeats = 0
 
+        // barmoq ⓧ tugmasi ustida (qo'yib yuborilsa — hammasi o'chadi)
+        var onClear = false
+
         // yuqoriga surish: tugmaning birinchi qo'shimcha belgisi (s -> ş, birinchi qatorda raqam)
         var startCell: Cell? = null
         var downX = 0f
@@ -61,8 +71,11 @@ class KeyboardView(context: Context) : View(context) {
         val longPress = Runnable { onLongPress(this) }
         val repeat: Runnable = object : Runnable {
             override fun run() {
-                if (cell?.key?.kind != Kind.DELETE) return
+                val c = cell
+                if (c == null || c.key.kind != Kind.DELETE) return
                 listener?.onDelete()
+                // tugma bosib turilgani uçun: uzun matnni tez öçirişga ⓧ tugmasi çiqadi
+                if (repeats == 0) showClear(c)
                 repeats++
                 ui.postDelayed(this, if (repeats > 10) 35L else 55L)
             }
@@ -98,10 +111,12 @@ class KeyboardView(context: Context) : View(context) {
     private val ptrs = SparseArray<Ptr>()
     private val ui = Handler(Looper.getMainLooper())
 
-    private val padSide = dp(3f)
+    private val padSide = dp(2f)
     private val padTop = dp(6f)
     private val padBottom = dp(6f)
-    private val gapX = dp(5f)
+
+    /** Tugmalar orasi tugma enidan: tor qatorlarda (kirill, 12 ustun) kiçik, kengida (10 ustun) kattaroq: 3 … 4,5 dp. */
+    private var gapX = dp(4f)
     private val gapY = dp(7f)
 
     private val keyPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -140,6 +155,8 @@ class KeyboardView(context: Context) : View(context) {
         cells.clear()
         if (width <= 0) return
         val unit = (width - 2 * padSide) / layout.total
+        // teginiş maydoni (cell) oraliqsiz tutaş qoladi: oraliq faqat körinişda, bosiş aniqligiga ta'sir qilmaydi
+        gapX = (unit * 0.11f).coerceIn(dp(3f), dp(4.5f))
         layout.rows.forEachIndexed { r, row ->
             var x = padSide
             val top = padTop + r * keyHeightPx
@@ -209,18 +226,20 @@ class KeyboardView(context: Context) : View(context) {
 
         // tugma ostidagi yupqa soya: bosilganda tugma unga "cho'kadi"
         body.set(c.inner)
+        // sozlamadagi radius ~36 dp enli tugma uçun; tor tugmada (kirill) mutanosib kiçrayadi: "tabletka" bölmasin
+        val cr = cornerPx * (body.width() / dp(36f)).coerceIn(0.5f, 1f)
         if (pressed) {
             body.offset(0f, shadowDepth * 0.8f)
         } else {
             shadowRect.set(c.inner)
             shadowRect.offset(0f, shadowDepth)
             keyPaint.color = ColorUtils.blendARGB(theme.background, Color.BLACK, if (theme.isDark) 0.55f else 0.17f)
-            canvas.drawRoundRect(shadowRect, cornerPx, cornerPx, keyPaint)
+            canvas.drawRoundRect(shadowRect, cr, cr, keyPaint)
         }
         keyPaint.color = if (pressed) {
             if (k.kind == Kind.ENTER) ColorUtils.blendARGB(theme.accent, Color.BLACK, 0.2f) else theme.keyPressed
         } else base
-        canvas.drawRoundRect(body, cornerPx, cornerPx, keyPaint)
+        canvas.drawRoundRect(body, cr, cr, keyPaint)
 
         val fg = when {
             k.kind == Kind.ENTER -> theme.accentText
@@ -234,7 +253,11 @@ class KeyboardView(context: Context) : View(context) {
         iconPaint.color = fg
 
         when (k.kind) {
-            Kind.CHAR -> drawLabel(canvas, labelFor(k), body, fg, keyHeightPx * 0.42f * textScale, faceRegular)
+            // hamma harf bir ölçamda: tor tugmada ham Ш Щ Ж kiçrayib ketmasin (uçun enga qarab chegaralanadi)
+            Kind.CHAR -> drawLabel(
+                canvas, labelFor(k), body, fg,
+                minOf(keyHeightPx * 0.42f * textScale, body.width() * 0.82f), faceRegular,
+            )
             Kind.TO_SYM1, Kind.TO_SYM2, Kind.TO_LETTERS ->
                 drawLabel(canvas, k.label, body, fg, keyHeightPx * 0.27f * textScale, faceMedium)
             Kind.SPACE -> drawSpace(canvas, body)
@@ -255,21 +278,22 @@ class KeyboardView(context: Context) : View(context) {
 
         // yashirin harf (s ichidagi ş va h.k.) har doim burchakda ko'rinadi
         if (k.kind == Kind.CHAR && k.hint.isNotEmpty()) {
-            textPaint.color = theme.hint
+            // yashirin harf: raqamdan kattaroq va aniqroq — «uzoq bosilsa ş çiqadi» raqamdan farq qilsin
+            textPaint.color = ColorUtils.setAlphaComponent(theme.hint, 215)
             textPaint.typeface = faceMedium
-            textPaint.textSize = keyHeightPx * 0.22f * textScale
+            textPaint.textSize = keyHeightPx * 0.2f * textScale
             val h = if (casing && shift != Shift.OFF) k.hint.upperUz() else k.hint
-            canvas.drawText(h, body.right - dp(7f), body.top + textPaint.textSize + dp(1f), textPaint)
+            canvas.drawText(h, body.right - dp(6f), body.top + textPaint.textSize + dp(2.5f), textPaint)
         }
         if (showHints && !hasNumberRow && k.kind == Kind.CHAR && c.row == 0) {
             val d = k.popup.firstOrNull { it.length == 1 && it[0].isDigit() }
             if (d != null) {
-                textPaint.color = theme.hint
+                textPaint.color = ColorUtils.setAlphaComponent(theme.hint, 150)
                 textPaint.typeface = faceRegular
-                textPaint.textSize = keyHeightPx * 0.2f * textScale
+                textPaint.textSize = keyHeightPx * 0.17f * textScale
                 // yashirin harf o'ng burchakni egallagan bo'lsa, raqam chap burchakda
-                val x = if (k.hint.isNotEmpty()) body.left + dp(7f) else body.right - dp(6f)
-                canvas.drawText(d, x, body.top + textPaint.textSize + dp(1f), textPaint)
+                val x = if (k.hint.isNotEmpty()) body.left + dp(6f) else body.right - dp(6f)
+                canvas.drawText(d, x, body.top + textPaint.textSize + dp(2.5f), textPaint)
             }
         }
     }
@@ -292,7 +316,7 @@ class KeyboardView(context: Context) : View(context) {
         textPaint.color = color
         textPaint.typeface = face
         textPaint.textSize = size
-        val avail = r.width() - dp(6f)
+        val avail = r.width() - dp(3f)
         val w = textPaint.measureText(text)
         if (w > avail && w > 0f) textPaint.textSize = size * avail / w
         val fm = textPaint.fontMetrics
@@ -319,7 +343,55 @@ class KeyboardView(context: Context) : View(context) {
         return true
     }
 
+    // ---------------------------------------------------------------- hammasini o'chirish (ⓧ)
+
+    private var clearRect: RectF? = null
+
+    /** Sinov uçun: ⓧ tugmasi chegarasi (körinmasa — null), shu ko'rinish koordinatalarida. */
+    internal val clearBounds: RectF? get() = clearRect?.let { RectF(it) }
+
+    private fun showClear(cell: Cell) {
+        val ov = overlay ?: return
+        val d = dp(48f)
+        val cx = cell.outer.centerX().coerceIn(d / 2f + dp(4f), max(d / 2f + dp(4f), width - d / 2f - dp(4f)))
+        val top = max(dp(2f), cell.outer.top - dp(8f) - d)
+        val r = RectF(cx - d / 2f, top, cx + d / 2f, top + d)
+        clearRect = r
+        ov.showClear(toOverlay(r))
+        haptic(true)
+    }
+
+    private fun hideClear() {
+        if (clearRect != null) {
+            clearRect = null
+            overlay?.hideClear()
+        }
+    }
+
+    private fun hitClear(x: Float, y: Float): Boolean {
+        val r = clearRect ?: return false
+        return x >= r.left - dp(10f) && x <= r.right + dp(10f) && y >= r.top - dp(10f) && y <= r.bottom + dp(10f)
+    }
+
+    /** Hammasini o'chiriş: takrorlanayotgan o'chirishlar to'xtaydi, ⓧ tugmasi yashirinadi. */
+    private fun fireClear() {
+        for (i in 0 until ptrs.size()) {
+            val p = ptrs.valueAt(i)
+            ui.removeCallbacks(p.repeat)
+            p.fired = true
+            p.onClear = false
+        }
+        hideClear()
+        haptic(true)
+        listener?.onClearAll()
+    }
+
     private fun down(id: Int, x: Float, y: Float) {
+        // ⓧ tugmasi ikkinchi barmoq bilan bosildi
+        if (hitClear(x, y)) {
+            fireClear()
+            return
+        }
         val cell = findCell(x, y) ?: return
         val p = Ptr()
         p.cell = cell
@@ -357,6 +429,21 @@ class KeyboardView(context: Context) : View(context) {
                 overlay?.setPopupSelection(idx)
             }
             return
+        }
+        // ⓧ tugmasiga surildi: qo'yib yuborilsa hammasi o'chadi
+        if (clearRect != null && p.startCell?.key?.kind == Kind.DELETE) {
+            val inside = hitClear(x, y)
+            if (inside != p.onClear) {
+                p.onClear = inside
+                overlay?.setClearActive(inside)
+                if (inside) {
+                    ui.removeCallbacks(p.repeat)
+                    haptic(false)
+                } else if (p.cell?.key?.kind == Kind.DELETE) {
+                    ui.postDelayed(p.repeat, 55L)
+                }
+            }
+            if (inside) return
         }
         // yuqoriga surish (flick): barmoq tugmadan yuqoriga ketsa — qo'shimcha belgi
         val sc = p.startCell
@@ -412,6 +499,14 @@ class KeyboardView(context: Context) : View(context) {
         ui.removeCallbacks(p.longPress)
         ui.removeCallbacks(p.repeat)
         overlay?.hidePreview()
+        if (p.startCell?.key?.kind == Kind.DELETE) hideClear()
+        if (p.onClear) {
+            // ⓧ ustida qo'yib yuborildi
+            haptic(true)
+            listener?.onClearAll()
+            invalidate()
+            return
+        }
         val items = p.popupItems
         val sc = p.startCell
         if (p.flick && sc != null) {
@@ -422,9 +517,10 @@ class KeyboardView(context: Context) : View(context) {
             if (p.popupMode == 1) {
                 listener?.onText(items[sel])
             } else if (p.popupMode == 2) {
-                // 0 = emoji, keyin tillar, oxirida tizim klaviatura tanlagichi
+                // 0 = emoji, keyin tillar, tizim klaviatura tanlagichi, oxirida sozlamalar
                 val lang = sel - 1
                 if (sel == 0) listener?.onEmoji()
+                else if (items[sel] == SETTINGS_ITEM) listener?.onSettings()
                 else listener?.onLanguagePick(if (lang < langShorts.size) lang else -1)
             }
         } else if (!p.fired && !p.swiped) {
@@ -455,6 +551,7 @@ class KeyboardView(context: Context) : View(context) {
             ui.removeCallbacks(p.repeat)
         }
         ptrs.clear()
+        hideClear()
         overlay?.hidePreview()
         overlay?.hidePopup()
         invalidate()
@@ -476,7 +573,7 @@ class KeyboardView(context: Context) : View(context) {
                 val items = key.popup.map { if (casing && shift != Shift.OFF) it.upperUz() else it }
                 openPopup(p, cell, items, 1, 40f)
             }
-            Kind.LANGUAGE -> openPopup(p, cell, listOf(EMOJI_FACE) + langShorts + "···", 2, 48f)
+            Kind.LANGUAGE -> openPopup(p, cell, listOf(EMOJI_FACE) + langShorts + "···" + SETTINGS_ITEM, 2, 48f)
             Kind.SHIFT -> {
                 p.fired = true
                 haptic(true)
@@ -488,12 +585,16 @@ class KeyboardView(context: Context) : View(context) {
 
     private fun openPopup(p: Ptr, cell: Cell, items: List<String>, mode: Int, minItemDp: Float) {
         val ov = overlay ?: return
-        val itemW = max(cell.outer.width(), dp(minItemDp))
+        // bandlar ko'p bölsa ham oyna ekrandan çiqib ketmaydi: torayadi va ekran içiga suriladi
+        val itemW = min(max(cell.outer.width(), dp(minItemDp)), (width - dp(4f)) / items.size)
         val h = keyHeightPx * 1.05f
         val top = cell.outer.top - h + keyHeightPx * 0.12f
-        val toRight = cell.outer.left + items.size * itemW <= width
+        val total = items.size * itemW
+        val toRight = cell.outer.left + total <= width
+        val mirrored = !toRight && cell.outer.right - total >= 0f
+        val start = if (toRight) cell.outer.left else (width - total - dp(2f)).coerceAtLeast(0f)
         val rects = items.indices.map { i ->
-            val l = if (toRight) cell.outer.left + i * itemW else cell.outer.right - (i + 1) * itemW
+            val l = if (mirrored) cell.outer.right - (i + 1) * itemW else start + i * itemW
             RectF(l, top, l + itemW, top + h)
         }
         overlay?.hidePreview()

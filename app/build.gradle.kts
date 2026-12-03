@@ -19,7 +19,7 @@ android {
         // CI'dagi har yig'ish raqami: yangi versiya eskisining ustiga o'rnatilishi uchun o'sib boradi
         val run = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
         versionCode = run
-        versionName = "0.3.$run"
+        versionName = "0.4.$run"
     }
 
     signingConfigs {
@@ -55,6 +55,12 @@ android {
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        // Robolectric Android kutubxonasini test paytida yuklaydi; CI'dan Maven Central
+        // ba'zan javob bermaydi, şuning uçun Google'dagi nusxasidan olinadi.
+        unitTests.all {
+            it.systemProperty("robolectric.dependency.repo.id", "google-maven-mirror")
+            it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
+        }
     }
 }
 

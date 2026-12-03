@@ -9,10 +9,12 @@ Loyiha [UzNewAlphabet](https://github.com/Yagafarov/UzNewAlphabet) dasturidan il
 
 - Yangi özbek alifbosi (`Ö Ğ Ş Ç`, tutuq belgisi), QWERTY'dan tashqari özbekça tezkor va bir qöllik maketlar
 - Oflayn söz tahmini, tuzatiş, tinişdan keyin probel va katta harf
-- Nusxalar tarixi (bufer), tarjima ilovasiga uzatiş, emoji
+- Nusxalar tarixi (bufer), emoji, töliq ekran muharriri
+- Oflayn yozuv almaştiriş (kirill / yangi alifbo / eski imlo) va tarjima ilovasiga uzatiş
+- Şifrlangan parollar ombori
 - **INTERNET ruxsati yöq**: klaviatura tarmoqqa umuman ulanmaydi
 
-**Mundariça:** [Alifbo](#alifbo) · [Maketlar](#maketlar) · [Söz tahmini](#söz-tahmini-va-oflayn-modellar) · [Tuzatiş](#tuzatiş) · [Tiniş va probel](#tiniş-probel-va-katta-harf) · [Bufer](#bufer-nusxalar-tarixi) · [Tarjima](#tarjima) · [Emoji](#emoji) · [Maxfiylik](#maxfiylik-va-xavfsizlik) · [Qurişi](#qurişi) · [Ilhom manbasi](#ilhom-manbasi) · [Bosqiçlar](#bosqiçlar)
+**Mundariça:** [Alifbo](#alifbo) · [Maketlar](#maketlar) · [Söz tahmini](#söz-tahmini-va-oflayn-modellar) · [Tuzatiş](#tuzatiş) · [Tiniş va probel](#tiniş-probel-va-katta-harf) · [Bufer](#bufer-nusxalar-tarixi) · [Yozuv almaştiriş va tarjima](#yozuv-almaştiriş-va-tarjima) · [Muharrir va öçiriş](#töliq-ekran-muharriri-va-hammasini-öçiriş) · [Parollar](#parollar-ombori) · [Emoji](#emoji) · [Maxfiylik](#maxfiylik-va-xavfsizlik) · [Qurişi](#qurişi) · [Ilhom manbasi](#ilhom-manbasi) · [Bosqiçlar](#bosqiçlar)
 
 ## Alifbo
 
@@ -35,7 +37,10 @@ Katta harf `Locale.ROOT` bilan: `i → I` (turkcha `İ` emas).
 | Özbek (yangi alifbo) | `q ʼ e r t y u i o p` / `a s d f g h j k l` / `z x ç v b n m` (+ `ş ğ ö` içida) |
 | English (US) | QWERTY, uzoq bosganda aksentlar |
 | Русский | ЙЦУКЕН (`ё` — `е` ustida, `ъ` — `ь` ustida) |
-| Ўзбек (кирилл) | ЙЦУКЕН + `ў қ ғ ҳ`, `ъ` alohida tugma |
+| Ўзбек (кирилл) | ЙЦУКЕН; `ў қ ғ ҳ` — `у к г х` içida, `ъ` alohida tugma |
+
+Sozlamadagi «Maxsus harflar alohida tugmada» yoqilsa, `ö ş ğ` (lotinda) va `ў қ ғ ҳ` (kirillda)
+alohida tugmaga çiqadi.
 
 Hamma tillarda: yuqori qatordagi harfni uzoq bosiş — raqam; `?123` va `=\<` sahifalarida
 `! " # $ % & ' ( ) * + , - . / : ; < = > ? @ [ \ ] ^ _ ` { | } ~` va `« » “ ” – — € £ ¥ ₽ ₸ № °`.
@@ -83,6 +88,7 @@ node tools/optimize-layout.mjs app/src/main/assets/lm_uz.bin --mode one --iters 
 Har qanday tugmani yuqoriga sürish — uning birinçi qö'şimça belgisi (yaşirin harf yoki raqam).
 Probelni yonga sürish yoki globusni bosiş — tilni almaştiradi; globus içida emoji ham bor:
 globusni yuqoriga sürish — emoji paneli, uzoq bosiş — emoji va til tanlagiç.
+Şu oynaning oxiridagi ⚙ bandi klaviaturaning öz sozlamalarini oçadi.
 
 ## Söz tahmini va oflayn modellar
 
@@ -155,12 +161,41 @@ tugmasi panelni oçadi: bosiş — yoziladi, ☆ — qadab qö'yiş, ✕ — ö�
 öçiriş. Yangi nusxa 15 daqiqa davomida maydonga yozişdan oldin qatorda taklif qilinadi.
 Parol menejerlari `IS_SENSITIVE` deb belgilagan nusxalar saqlanmaydi, parol maydonlarida taklif yöq.
 
-## Tarjima
+## Yozuv almaştiriş va tarjima
 
-Klaviaturaning özi internetga ulanmaydi (INTERNET ruxsati yöq). «A文» tugmasi belgilangan matnni
-(yoki maydondagi butun matnni) Android'ning `PROCESS_TEXT` yöli bilan telefondagi tarjima ilovasiga
-(avvalo Google Tarjimon, keyin Yandex, DeepL) uzatadi; ilova tarjimani qaytarsa, matn örniga
-qö'yiladi. Qaytarmasa, tarjimani nusxalash kifoya — bufer uni ilib oladi va qatorda taklif qiladi.
+Klaviaturaning özi internetga ulanmaydi (INTERNET ruxsati yöq). Tahmin qatoridagi «A文» tugmasi klaviatura
+içida bir qator oçadi: tugmalar ilovaga emas, şu qatorga yozadi; 📋 buferdagi matnni kursor joyiga qöyadi;
+➤ bosilsa natija darhol yozilayotgan maydonga yoziladi (belgilangan matn bölsa — uning örniga), «qaytariş»
+xabari bosilsa olib taşlanadi. Maqsad [UZ ⇄ …] bosib tanlanadi:
+
+- **Özbek / Ўзбек — oflayn yozuv almaştiriş.** Kirill → yangi alifbo, eski imlo (`oʼ gʼ sh ch`) → yangi
+  alifbo, yangi alifbo yoki eski imlo → kirill. Lotin matnda `ö ğ ş ç` bölmasa, u eski imlo deb olinadi.
+  Hammasi telefonning özida (`UzScript.kt`).
+- **Tarjimon ↗ — haqiqiy tarjima.** Matn Android'ning `PROCESS_TEXT` yöli bilan telefondagi tarjima
+  ilovasiga (avvalo Google Tarjimon, keyin Yandex, DeepL) uzatiladi; ilova tarjimani qaytarsa, öşa
+  maydonga qöyiladi. Qaytarmasa, tarjimani nusxalaş kifoya — bufer uni ilib oladi va qatorda taklif qiladi.
+
+Parol maydonlarida bu qator öçiq; maxfiy deb belgilangan nusxa unga qöyilmaydi.
+
+## Töliq ekran muharriri va hammasini öçiriş
+
+- Yozilayotgan matn uzun bölsa (ilova maydonida 60 belgidan yoki bir neça qator), asboblar qatorida ⤢
+  tugmasi çiqadi: butun matn katta oynada, kursor bilan tahrirlanadi. «✓ Tayyor» saqlaydi (maydonda faqat
+  özgargan qism almaştiriladi), «Bekor» özgartirmaydi. Maydon orada özgargan bölsa ustidan yozilmaydi,
+  matn buferga nusxalanadi. Parol maydonlarida öçiq.
+- Öçiriş tugmasi bosib turilsa, tepasida dumaloq ⓧ çiqadi: barmoqni şunga sürib qöyib yuborilsa butun matn
+  öçadi; tugmaning özida qöyib yuborilsa heç narsa öçmaydi.
+
+## Parollar ombori
+
+Kiriş maydonidan çiqilganda login (email / telefon / foydalanuvçi nomi) va parol şifrlab eslab qolinadi;
+keyingi safar qatorda 🔑 — telefon qulfi bilan tasdiqlab töldiriladi. Zaif parol yozilsa yoki yangi parol
+maydonida kuçli parol taklif qilinadi. Bosh parol bilan şifrlangan zaxira nusxa olinadi.
+
+Ombor: AndroidKeyStore'dagi RSA-2048 (maxfiy kalit faqat telefon qulfi tasdiqlangandan keyin 5 daqiqa
+işlaydi) + AES-256-GCM. Qulfli paytda yangi parol oçiq kalit bilan şifrlab qöyiladi. «Bu ilovada parol
+bormi» körsatkiçi ham HMAC bilan: ilova nomi ham, parol ham oçiq yozilmaydi. Ekran öçganda yoki
+15 daqiqadan keyin ombor yana qulflanadi; ombor oçiq paytda klaviatura oynasi ekran rasmidan yaşiriladi.
 
 ## Emoji
 
@@ -170,10 +205,11 @@ Rasmlar telefonning özidagi emoji şrifti bilan çiziladi. Emoji Unicode belgis
 
 ## Maxfiylik va xavfsizlik
 
-- `AndroidManifest.xml`'da **heç qanday** `uses-permission` yöq (INTERNET ham). Tayyor APK'da faqat
-  androidx qö'shadigan ichki `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` çiqadi: u ilovaning özi uçun,
-  foydalanuvchidan heç narsa söramaydi va tarmoqqa aloqasi yöq.
-  CI har yig'işda `aapt2 dump permissions` bilan tekşiradi va INTERNET çiqsa to'xtaydi.
+- `AndroidManifest.xml`'da **INTERNET ruxsati yöq**. Yagona ruxsat — `USE_BIOMETRIC` (parollar omborini
+  barmoq izi yoki PIN bilan oçiş; foydalanuvçidan söralmaydi). Tayyor APK'da yana androidx qöşadigan ichki
+  `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` çiqadi: u ilovaning özi uçun va tarmoqqa aloqasi yöq.
+  CI har yiğişda `aapt2 dump permissions` bilan tekşiradi va boşqa ruxsat çiqsa töxtaydi; manbada tarmoq
+  API'si (`java.net`, `HttpURLConnection`, `WebView` va h.k.) paydo bölsa ham töxtaydi.
 - `allowBackup=false`; sozlamalar faqat ilovaning özida (SharedPreferences).
 
 ## Qurişi

@@ -41,7 +41,18 @@ jobs:
           fi
           echo "KEYSTORE_FILE=$RUNNER_TEMP/alifbo.p12" >> "$GITHUB_ENV"
 
-      - name: Testlar (maketlar va alifbo)
+      - name: Sizib chiqishga qarshi (tarmoq kodi umuman bo'lmasligi shart)
+        run: |
+          PATTERN='java\.net\.|javax\.net\.|HttpURLConnection|HttpsURLConnection|okhttp|WebView|DatagramSocket'
+          BAD="$(grep -rlE "$PATTERN" app/src/main/java || true)"
+          if [ -n "$BAD" ]; then
+            echo "XATO: manbada tarmoq API'si bor:"
+            echo "$BAD"
+            exit 1
+          fi
+          echo "Manbada tarmoq kodi yo'q."
+
+      - name: Testlar (maketlar, alifbo, yozuv almashtirish, parollar)
         run: gradle --no-daemon testDebugUnitTest
 
       - name: Dizayn rasmlari
@@ -61,11 +72,14 @@ jobs:
           APK="$(ls app/build/outputs/apk/release/*.apk | head -1)"
           echo "APK: $APK"
           "$BT/aapt2" dump permissions "$APK" | tee permissions.txt
-          if grep -q "android.permission.INTERNET" permissions.txt; then
-            echo "XATO: APK'da INTERNET ruxsati bor"
+          ALLOWED='^(android\.permission\.USE_BIOMETRIC|uz\.alifbo\.klaviatura\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION)$'
+          EXTRA="$(grep 'uses-permission' permissions.txt | sed -E "s/.*name='([^']+)'.*/\1/" | grep -vE "$ALLOWED" || true)"
+          if [ -n "$EXTRA" ]; then
+            echo "XATO: kutilmagan ruxsat:"
+            echo "$EXTRA"
             exit 1
           fi
-          echo "Ruxsatlar toza: INTERNET yo'q."
+          echo "Ruxsatlar toza: INTERNET yo'q, faqat USE_BIOMETRIC (parollar)."
 
       - name: Imzo sertifikati
         run: |

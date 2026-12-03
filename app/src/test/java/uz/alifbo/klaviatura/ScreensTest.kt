@@ -6,6 +6,8 @@ import android.graphics.Canvas
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.drawable.AdaptiveIconDrawable
+import android.os.SystemClock
+import android.view.MotionEvent
 import android.view.View
 import android.view.View.MeasureSpec
 import android.view.ViewGroup
@@ -13,12 +15,14 @@ import android.widget.ScrollView
 import androidx.test.core.app.ApplicationProvider
 import java.io.File
 import java.io.FileOutputStream
+import java.util.concurrent.TimeUnit
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowLooper
 
 /**
  * Dizaynni ko'z bilan tekshirish uchun rasmlar: klaviatura (har xil tema va til), bosilgan holat,
@@ -121,6 +125,97 @@ class ScreensTest {
         }
         File(outDir, "bufer_tmp.png").delete()
         save("belgilar2_qora", root(Themes.dark, Lang.UZ, page = Page.SYM2, suggestions = emptyList()), screenW)
+        tarjimaVaParollar()
+    }
+
+    private object NoTr : TranslateHandler {
+        override fun onTrSend() {}
+        override fun onTrClose() {}
+        override fun onTrLangs() {}
+        override fun onTrSwap() {}
+        override fun onTrPasteClip() {}
+        override fun onTrStatusTap() {}
+        override fun onTrCursor(position: Int) {}
+    }
+
+    private object NoEditor : EditorHandler {
+        override fun onEditorDone() {}
+        override fun onEditorCancel() {}
+        override fun onEditorPaste() {}
+        override fun onEditorCopy() {}
+        override fun onEditorSend() {}
+        override fun onEditorCursor(position: Int) {}
+    }
+
+    private object NoVault : VaultHandler {
+        override fun onVaultFill(c: Cred) {}
+        override fun onVaultDelete(c: Cred) {}
+        override fun onVaultUseGenerated(password: String) {}
+        override fun onVaultRegenerate() {}
+        override fun onVaultUnlock() {}
+        override fun onVaultLock() {}
+    }
+
+    /** Yozuv/tarjima qatori, parol maydonidagi qator va parollar paneli. */
+    private fun tarjimaVaParollar() {
+        val tr = root(Themes.light, Lang.UZ, suggestions = listOf("uçraşamizmi", "uçraşamiz", "uçraşuv"))
+        tr.showTranslate(NoTr)
+        tr.trBar.render(TrState("UZ", "ЎЗ", "Ertaga soat beşda uçraşamizmi?"))
+        save("tarjima_yorug", tr, screenW)
+        val trLangs = root(Themes.light, Lang.UZ, suggestions = emptyList())
+        trLangs.showTranslate(NoTr)
+        save("tarjima_tmp", trLangs, screenW)
+        trLangs.showTrLangs(Lang.entries, 0, "uzc", {}, {})
+        save("tarjima_tillar", trLangs, screenW)
+        File(outDir, "tarjima_tmp.png").delete()
+        val trDone = root(Themes.light, Lang.UZ, suggestions = emptyList())
+        trDone.showTranslate(NoTr)
+        trDone.trBar.render(TrState("UZ", "ЎЗ", "", status = "✓ Qöyildi · qaytariş"))
+        save("tarjima_tayyor", trDone, screenW)
+        val long = "Assalomu alaykum! Ertaga soat beşda uçraşamizmi?\nMen hujjatlarni ham olib boraman, siz esa " +
+            "şartnomaning oxirgi nusxasini unutmang. Rahmat."
+        // matn örtasidagi kursor: qatorda ham, muharrirda ham körinişi kerak
+        val trMid = root(Themes.light, Lang.UZ, suggestions = emptyList())
+        trMid.showTranslate(NoTr)
+        trMid.strip.expandable = true
+        trMid.trBar.render(TrState("UZ", "ЎЗ", long, cursor = 30))
+        save("tarjima_kursor", trMid, screenW)
+        for ((name, t, translate) in listOf(Triple("yorug", Themes.light, false), Triple("qora", Themes.dark, true))) {
+            val r = root(t, Lang.UZ, suggestions = listOf("Rahmat", "Raqam", "Rasm"))
+            if (translate) r.showTranslate(NoTr)
+            r.strip.expandable = true
+            save("muharrir_tmp", r, screenW)
+            r.showEditor(NoEditor)
+            r.editor.render(EditorState(if (translate) "UZ → ЎЗ · 150/10000" else "Tahrirlaş · 150 belgi", long, 50, translate))
+            save("muharrir_$name", r, screenW)
+        }
+        File(outDir, "muharrir_tmp.png").delete()
+        val trq = root(Themes.dark, Lang.UZ, suggestions = emptyList())
+        trq.showTranslate(NoTr)
+        trq.trBar.render(TrState("ЎЗ", "UZ", "Салом, қалайсиз?"))
+        save("tarjima_qora", trq, screenW)
+
+        val pw = root(Themes.light, Lang.UZ, suggestions = emptyList())
+        pw.strip.actions = listOf(
+            StripAction(1, StripAction.ICON_KEY, "alisher@mail.uz"),
+            StripAction(3, StripAction.ICON_DICE, "Kuçliroq: Xk7#pQ2m!vR9aT", accent = true),
+        )
+        save("parol_qatori_yorug", pw, screenW)
+
+        val mine = listOf(Cred("1", "org.telegram.messenger", "Telegram", "+998 90 123 45 67", "x", 3))
+        val others = listOf(
+            Cred("2", "uz.click", "Click", "alisher@mail.uz", "y", 2),
+            Cred("3", "com.android.chrome", "Chrome", "alisher_t", "z", 1),
+        )
+        for ((name, t) in listOf("yorug" to Themes.light, "qora" to Themes.dark)) {
+            val r = root(t, Lang.UZ, suggestions = emptyList())
+            save("parol_tmp", r, screenW)
+            r.showVault(VaultState(true, mine, others, "Xk7#pQ2m!vR9aTe4"), NoVault)
+            save("parollar_paneli_$name", r, screenW)
+            r.showVault(VaultState(false, emptyList(), emptyList(), "Xk7#pQ2m!vR9aTe4"), NoVault)
+            save("parollar_qulfli_$name", r, screenW)
+        }
+        File(outDir, "parol_tmp.png").delete()
     }
 
     @Test
@@ -148,6 +243,16 @@ class ScreensTest {
                 listOf("3", "é", "è"), 0,
             )
             save("uzoq_bosish_$name", r, screenW)
+            r.overlay.hidePopup()
+            // globus uzoq bosilgan: haqiqiy oyna (emoji, tillar, ···, ⚙)
+            val now = SystemClock.uptimeMillis()
+            fun touch(action: Int) = k.dispatchTouchEvent(
+                MotionEvent.obtain(now, now, action, k.width * 0.17f, k.height - keyH * 0.6f, 0),
+            )
+            touch(MotionEvent.ACTION_DOWN)
+            ShadowLooper.idleMainLooper(500, TimeUnit.MILLISECONDS)
+            save("globus_oynasi_$name", r, screenW)
+            touch(MotionEvent.ACTION_CANCEL)
         }
         File(outDir, "bosilgan_tmp.png").delete()
     }

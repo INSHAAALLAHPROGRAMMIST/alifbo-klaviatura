@@ -35,14 +35,15 @@ object Themes {
 
     val dark = KbTheme(
         background = 0xFF14161A.toInt(),
-        key = 0xFF2A2D34.toInt(),
-        keySpecial = 0xFF1F2227.toInt(),
-        keyPressed = 0xFF454A55.toInt(),
+        // tugma/fon kontrasti ≥ 1,4:1 (Yandex ~1,42), maxsus tugma ≥ 1,25:1 — qora temada ham körinsin
+        key = 0xFF2F333B.toInt(),
+        keySpecial = 0xFF262A31.toInt(),
+        keyPressed = 0xFF4A505C.toInt(),
         text = 0xFFF1F3F6.toInt(),
         textSpecial = 0xFFC9CED8.toInt(),
         accent = 0xFF5B8CFF.toInt(),
         accentText = 0xFF0B1220.toInt(),
-        popup = 0xFF3A3E47.toInt(),
+        popup = 0xFF3E434D.toInt(),
         popupText = 0xFFF1F3F6.toInt(),
         hint = 0xFF7D8491.toInt(),
     )
@@ -50,14 +51,14 @@ object Themes {
     /** AMOLED ekranlar uchun to'liq qora. */
     val night = KbTheme(
         background = 0xFF000000.toInt(),
-        key = 0xFF1C1C1E.toInt(),
-        keySpecial = 0xFF121214.toInt(),
-        keyPressed = 0xFF3A3A3C.toInt(),
+        key = 0xFF272729.toInt(),
+        keySpecial = 0xFF1B1B1D.toInt(),
+        keyPressed = 0xFF48484B.toInt(),
         text = 0xFFF2F2F7.toInt(),
         textSpecial = 0xFFC7C7CC.toInt(),
         accent = 0xFF0A84FF.toInt(),
         accentText = 0xFFFFFFFF.toInt(),
-        popup = 0xFF2C2C2E.toInt(),
+        popup = 0xFF38383B.toInt(),
         popupText = 0xFFF2F2F7.toInt(),
         hint = 0xFF8E8E93.toInt(),
     )
@@ -92,28 +93,28 @@ object Themes {
 
     val purple = KbTheme(
         background = 0xFF17132A.toInt(),
-        key = 0xFF2A2346.toInt(),
-        keySpecial = 0xFF201B38.toInt(),
-        keyPressed = 0xFF3E3566.toInt(),
+        key = 0xFF342C57.toInt(),
+        keySpecial = 0xFF2A2347.toInt(),
+        keyPressed = 0xFF4A407A.toInt(),
         text = 0xFFEEEAFE.toInt(),
         textSpecial = 0xFFCFC7F2.toInt(),
         accent = 0xFF8F6BFF.toInt(),
         accentText = 0xFFFFFFFF.toInt(),
-        popup = 0xFF352C58.toInt(),
+        popup = 0xFF40376A.toInt(),
         popupText = 0xFFEEEAFE.toInt(),
         hint = 0xFF8E86B0.toInt(),
     )
 
     val sea = KbTheme(
         background = 0xFF0E1A24.toInt(),
-        key = 0xFF1B2B39.toInt(),
-        keySpecial = 0xFF15222E.toInt(),
-        keyPressed = 0xFF2B4053.toInt(),
+        key = 0xFF203648.toInt(),
+        keySpecial = 0xFF1A2C3A.toInt(),
+        keyPressed = 0xFF33506A.toInt(),
         text = 0xFFE6F1F8.toInt(),
         textSpecial = 0xFFB8CCD9.toInt(),
         accent = 0xFF2BB3C0.toInt(),
         accentText = 0xFF06212A.toInt(),
-        popup = 0xFF22374A.toInt(),
+        popup = 0xFF2A4258.toInt(),
         popupText = 0xFFE6F1F8.toInt(),
         hint = 0xFF7D95A7.toInt(),
     )

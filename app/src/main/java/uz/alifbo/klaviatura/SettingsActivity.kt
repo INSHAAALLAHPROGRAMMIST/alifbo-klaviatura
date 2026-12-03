@@ -1,6 +1,7 @@
 package uz.alifbo.klaviatura
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
@@ -39,6 +40,10 @@ class SettingsActivity : Activity() {
     private val langButtons = ArrayList<TextView>()
     private val layoutButtons = ArrayList<TextView>()
     private var previewLang: Lang = Lang.UZ
+
+    // parollar
+    private lateinit var vaultStatus: TextView
+    private var pendingExport: ByteArray? = null
 
     private var pageBg = 0
     private var cardBg = 0
@@ -91,12 +96,13 @@ class SettingsActivity : Activity() {
         buildPredictCard()
         buildClipboardCard()
         buildTranslateCard()
+        buildVaultCard()
         buildLangCard()
         buildSourcesCard()
 
         val foot = label(
-            "Ilova heç qanday ruxsat söramaydi va internetga ulana olmaydi. " +
-                "Yozganlaringiz faqat telefoningizda qoladi.",
+            "Söz internetga ulanmaydi (bunday ruxsati ham yöq). Yozganlaringiz, örganilgan sözlar, bufer va " +
+                "parollar faqat telefoningizda qoladi.",
             12f, muted,
         )
         content.addView(foot, lp().apply { topMargin = dpi(20) })
@@ -107,6 +113,7 @@ class SettingsActivity : Activity() {
     override fun onResume() {
         super.onResume()
         refreshSetupStatus()
+        refreshVaultCard()
     }
 
     // ---------------------------------------------------------------- bo'limlar
@@ -241,6 +248,15 @@ class SettingsActivity : Activity() {
         val c = card("Boşqa")
         switchRow(c, "Tebraniş", prefs.haptic) { prefs.haptic = it }
         switchRow(c, "Tugma tovuşi", prefs.sound) { prefs.sound = it }
+        switchRow(c, "Maxsus harflar alohida tugmada (ö ş ğ · ў қ ғ ҳ)", prefs.separateLetters) { prefs.separateLetters = it }
+        c.addView(
+            label(
+                "Öçiq bölsa: ş s içida, ğ g içida, ö o içida; kirillda ў у, қ к, ғ г, ҳ х içida " +
+                    "(bosib turing yoki yuqoriga suring). «Eski yozuvdan yordam» yoqiq bölsa, «куп» yozsangiz «кўп» taklif qilinadi.",
+                13f,
+                muted,
+            ),
+        )
         switchRow(c, "Raqam qatori", prefs.numberRow) { prefs.numberRow = it }
         switchRow(c, "Tugmalarda raqam körsatkiçi", prefs.showHints) { prefs.showHints = it }
     }
@@ -277,7 +293,8 @@ class SettingsActivity : Activity() {
         c.addView(
             label(
                 "Yangi alifboga könikkunça: «s» yozsangiz «ş» bilan boşlanadigan sözlar ham taklif qilinadi " +
-                    "(o → ö, g → ğ ham), eski odat bilan yozilgan sh, oʼ, gʼ esa ş, ö, ğ deb tuşuniladi.",
+                    "(o → ö, g → ğ ham), eski odat bilan yozilgan sh, oʼ, gʼ esa ş, ö, ğ deb tuşuniladi. " +
+                    "Kirillda ham: у → ў, к → қ, г → ғ, х → ҳ.",
                 12f, muted,
             ),
         )
@@ -344,16 +361,27 @@ class SettingsActivity : Activity() {
         Toast.makeText(this, "Bufer tarixi öçirildi", Toast.LENGTH_SHORT).show()
     }
 
+    // ---------------------------------------------------------------- yozuv almaştiriş va tarjima
+
     private fun buildTranslateCard() {
-        val c = card("Tarjima")
+        val c = card("Yozuv almaştiriş va tarjima")
         c.addView(
             label(
-                "Tahmin qatoridagi «A文» tugmasi belgilangan matnni (yoki maydondagi butun matnni) telefoningizdagi " +
-                    "Google Tarjimon ilovasiga uzatadi va tarjimani örniga qö'yadi. Klaviaturaning özi internetga " +
-                    "ulanmaydi: matn faqat siz tugmani bosganingizda Google Tarjimonga ketadi. Tarjima avtomatik " +
-                    "qaytmasa, uni nusxalang — bufer uni ilib oladi va qatorda taklif qiladi.",
+                "Tahmin qatoridagi «A文» tugmasi klaviatura içida qator oçadi: yozasiz yoki 📋 bilan buferdagi " +
+                    "matnni qöyasiz, ➤ bosasiz — natija maydonga yoziladi. «Özbek» va «Ўзбек» maqsadlari " +
+                    "yozuvni (kirill, yangi alifbo, eski imlo) telefonning özida almaştiradi.",
                 12f, muted,
             ),
+        )
+        c.addView(
+            label(
+                "«Tarjimon ↗» maqsadi matnni telefoningizdagi Google Tarjimon (yoki boşqa tarjima) ilovasiga " +
+                    "uzatadi va qaytgan natijani maydonga qöyadi. Klaviaturaning özi internetga ulanmaydi: matn " +
+                    "faqat siz ➤ bosganingizda oşa ilovaga ketadi. Natija avtomatik qaytmasa, uni nusxalang — " +
+                    "bufer uni ilib oladi va qatorda taklif qiladi.",
+                12f, muted,
+            ),
+            lp().apply { topMargin = dpi(8) },
         )
         val installed = TranslateBridge.isGoogleTranslateInstalled(packageManager)
         c.addView(
@@ -362,6 +390,200 @@ class SettingsActivity : Activity() {
         )
         if (!installed) {
             c.addView(pill("Google Tarjimonni örnatiş") { TranslateBridge.openStore(this) }, lp().apply { topMargin = dpi(8) })
+        }
+    }
+
+    private fun buildVaultCard() {
+        val c = card("Parollar")
+        vaultStatus = label("", 13f, muted)
+        c.addView(vaultStatus)
+        switchRow(c, "Parollarni eslab qoliş", prefs.vaultAutoSave) { prefs.vaultAutoSave = it }
+        switchRow(c, "Kuçli parol taklifi", prefs.vaultSuggest) { prefs.vaultSuggest = it }
+        c.addView(
+            label(
+                "Biror ilovaga kirganingizda Söz login (email, telefon raqami yoki foydalanuvçi nomi) va parolni " +
+                    "şifrlab eslab qoladi. Keyingi safar parol maydonida qatorda 🔑 çiqadi — bosilsa, telefon " +
+                    "qulfi (barmoq izi yoki PIN) bilan tasdiqlab töldirasiz. Zaif parol yozsangiz yoki yangi parol " +
+                    "maydonida, qatorda kuçli parol taklif qilinadi. Parollar telefonning himoyalangan qismidagi " +
+                    "kalit bilan şifrlanadi va heç qaçon internetga çiqmaydi.",
+                12f, muted,
+            ),
+            lp().apply { topMargin = dpi(6) },
+        )
+        c.addView(
+            label(
+                "Diqqat: telefonda ekran qulfini butunlay öçirsangiz, Android ombor kalitini ham öçiradi. " +
+                    "Şuning uçun vaqti-vaqti bilan zaxira nusxa oling (bosh parol bilan şifrlanadi).",
+                12f, muted,
+            ),
+            lp().apply { topMargin = dpi(6) },
+        )
+        c.addView(pill("Zaxira nusxa oliş") { exportVault() }, lp().apply { topMargin = dpi(10) })
+        c.addView(pill("Zaxiradan tiklaş") { importVault() }, lp().apply { topMargin = dpi(8) })
+        c.addView(pill("Hamma parollarni öçiriş") { wipeVault() }, lp().apply { topMargin = dpi(8) })
+        refreshVaultCard()
+    }
+
+    private fun refreshVaultCard() {
+        if (!::vaultStatus.isInitialized) return
+        vaultStatus.text = if (!VaultCrypto.isDeviceSecure(this)) {
+            "⚠ Telefonda ekran qulfi yöq: parollarni saqlaş uçun avval PIN yoki grafik kalit qöying."
+        } else {
+            "${Vault.count(this)} ta kiriş saqlangan (şifrlangan)"
+        }
+    }
+
+    /** Ombor ochiq bo'lsa [action]; bo'lmasa telefon qulfini so'raydi. */
+    private fun withOpenVault(action: () -> Unit) {
+        when (Vault.tryOpen(this)) {
+            Vault.Open.OPEN -> action()
+            Vault.Open.NEED_AUTH -> VaultBridge.requestUnlock(this) { ok ->
+                if (ok && Vault.tryOpen(this) == Vault.Open.OPEN) action()
+            }
+            Vault.Open.NO_LOCK -> Toast.makeText(this, "Avval telefonda ekran qulfini qöying", Toast.LENGTH_LONG).show()
+            Vault.Open.BROKEN -> Toast.makeText(this, "Ombor kaliti bekor bölgan: zaxiradan tiklang", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun askPassphrase(confirm: Boolean, onOk: (CharArray) -> Unit) {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dpi(20), dpi(8), dpi(20), 0)
+        }
+        fun field(h: String) = EditText(this).apply {
+            hint = h
+            isSingleLine = true
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        val p1 = field("Bosh parol (kamida 8 belgi)")
+        val p2 = field("Bosh parolni takrorlang")
+        box.addView(p1)
+        if (confirm) box.addView(p2)
+        AlertDialog.Builder(this)
+            .setTitle(if (confirm) "Zaxira uçun bosh parol" else "Zaxira bosh paroli")
+            .setMessage(if (confirm) "Bu parolni unutsangiz, zaxirani oçib bölmaydi." else null)
+            .setView(box)
+            .setPositiveButton("Davom etiş") { _, _ ->
+                val a = p1.text.toString()
+                if (a.length < 8) {
+                    Toast.makeText(this, "Bosh parol kamida 8 belgi bölsin", Toast.LENGTH_SHORT).show()
+                } else if (confirm && a != p2.text.toString()) {
+                    Toast.makeText(this, "Parollar mos kelmadi", Toast.LENGTH_SHORT).show()
+                } else {
+                    onOk(a.toCharArray())
+                }
+            }
+            .setNegativeButton("Bekor qiliş", null)
+            .show()
+    }
+
+    private fun exportVault() {
+        withOpenVault {
+            askPassphrase(confirm = true) { pass ->
+                Thread {
+                    val blob = try {
+                        Vault.exportBlob(pass)
+                    } catch (t: Throwable) {
+                        null
+                    } finally {
+                        pass.fill(' ')
+                    }
+                    runOnUiThread {
+                        if (blob == null) {
+                            Toast.makeText(this, "Zaxira tayyorlanmadi", Toast.LENGTH_SHORT).show()
+                        } else {
+                            pendingExport = blob
+                            val i = Intent(Intent.ACTION_CREATE_DOCUMENT)
+                                .addCategory(Intent.CATEGORY_OPENABLE)
+                                .setType("application/octet-stream")
+                                .putExtra(Intent.EXTRA_TITLE, "soz-parollar.szp")
+                            try {
+                                startActivityForResult(i, REQ_EXPORT)
+                            } catch (t: Throwable) {
+                                pendingExport = null
+                                Toast.makeText(this, "Fayl oynasi oçilmadi", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }
+                }.start()
+            }
+        }
+    }
+
+    private fun importVault() {
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+        try {
+            startActivityForResult(i, REQ_IMPORT)
+        } catch (t: Throwable) {
+            Toast.makeText(this, "Fayl oynasi oçilmadi", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun wipeVault() {
+        AlertDialog.Builder(this)
+            .setTitle("Hamma parollar öçirilsinmi?")
+            .setMessage("Saqlangan barça kirişlar va ularning kaliti butunlay öçiriladi. Buni qaytarib bölmaydi.")
+            .setPositiveButton("Öçiriş") { _, _ ->
+                Vault.wipe(this)
+                refreshVaultCard()
+                Toast.makeText(this, "Parollar öçirildi", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("Bekor qiliş", null)
+            .show()
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        val uri = data?.data
+        when (requestCode) {
+            REQ_EXPORT -> {
+                val blob = pendingExport
+                pendingExport = null
+                if (resultCode != RESULT_OK || uri == null || blob == null) return
+                try {
+                    contentResolver.openOutputStream(uri)?.use { it.write(blob) }
+                    Toast.makeText(this, "Zaxira nusxa saqlandi", Toast.LENGTH_SHORT).show()
+                } catch (t: Throwable) {
+                    Toast.makeText(this, "Zaxira yozilmadi", Toast.LENGTH_SHORT).show()
+                }
+            }
+            REQ_IMPORT -> {
+                if (resultCode != RESULT_OK || uri == null) return
+                val bytes = try {
+                    contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                } catch (t: Throwable) {
+                    null
+                }
+                if (bytes == null || bytes.size > 5 shl 20) {
+                    Toast.makeText(this, "Fayl öqilmadi", Toast.LENGTH_SHORT).show()
+                    return
+                }
+                askPassphrase(confirm = false) { pass ->
+                    Thread {
+                        val n = try {
+                            Vault.importBlob(applicationContext, bytes, pass)
+                        } catch (e: VaultCrypto.NoScreenLock) {
+                            -1
+                        } catch (t: Throwable) {
+                            null
+                        } finally {
+                            pass.fill(' ')
+                        }
+                        runOnUiThread {
+                            Toast.makeText(
+                                this,
+                                when (n) {
+                                    null -> "Bosh parol notöğri yoki fayl buzuq"
+                                    -1 -> "Avval telefonda ekran qulfini qöying"
+                                    else -> "$n ta kiriş tiklandi"
+                                },
+                                Toast.LENGTH_LONG,
+                            ).show()
+                            refreshVaultCard()
+                        }
+                    }.start()
+                }
+            }
         }
     }
 
@@ -403,7 +625,7 @@ class SettingsActivity : Activity() {
         preview.soundOn = prefs.sound
         preview.langName = previewLang.label
         preview.langShorts = Lang.entries.map { it.short }
-        preview.setLayout(Layouts.letters(previewLang, prefs.numberRow, prefs.uzLayout))
+        preview.setLayout(Layouts.letters(previewLang, prefs.numberRow, prefs.uzLayout, prefs.separateLetters))
         layoutButtons.forEachIndexed { i, b -> styleChip(b, i == prefs.uzLayout) }
         previewBox.background = GradientDrawable().apply {
             setColor(theme.background)
@@ -578,5 +800,10 @@ class SettingsActivity : Activity() {
         }
         parent.addView(head, lp())
         parent.addView(bars, lp())
+    }
+
+    private companion object {
+        const val REQ_EXPORT = 61
+        const val REQ_IMPORT = 62
     }
 }

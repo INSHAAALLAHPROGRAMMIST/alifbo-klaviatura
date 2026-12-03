@@ -11,6 +11,9 @@ import android.view.View
 import kotlin.math.max
 import kotlin.math.min
 
+/** Globus oynasidagi «sozlamalar» bandi: matn emas, tişli ğildirak belgisi bilan çiziladi. */
+internal const val SETTINGS_ITEM = "⚙"
+
 /** Klaviatura ustida chiziladigan yordamchi qatlam: bosilgan harf ko'rinishi va uzoq bosish oynasi. Teginishni ushlamaydi. */
 class OverlayView(context: Context) : View(context) {
     var theme: KbTheme = Themes.light
@@ -90,10 +93,58 @@ class OverlayView(context: Context) : View(context) {
         }
     }
 
+    // «Hammasini öçiriş» tugmasi: öçiriş tugmasi bosib turilganda ustida çiqadi
+    private var clearRect: RectF? = null
+    private var clearActive = false
+    private val xPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+    }
+
+    /** [rect] — dumaloq tugma chegarasi, shu qatlam koordinatalarida. */
+    fun showClear(rect: RectF) {
+        clearRect = RectF(rect)
+        clearActive = false
+        invalidate()
+    }
+
+    fun setClearActive(active: Boolean) {
+        if (clearActive != active) {
+            clearActive = active
+            invalidate()
+        }
+    }
+
+    fun hideClear() {
+        if (clearRect != null) {
+            clearRect = null
+            clearActive = false
+            invalidate()
+        }
+    }
+
+    private fun drawClear(canvas: Canvas, r: RectF) {
+        val radius = r.width() / 2f
+        shadow.color = shadowColor()
+        canvas.drawCircle(r.centerX(), r.centerY() + dp(1.5f), radius, shadow)
+        // bosilganda qizil: bu tugma qaytarib bölmaydigan amal
+        fill.color = if (clearActive) 0xFFE5484D.toInt() else theme.popup
+        canvas.drawCircle(r.centerX(), r.centerY(), radius, fill)
+        xPaint.color = if (clearActive) 0xFFFFFFFF.toInt() else theme.popupText
+        xPaint.strokeWidth = dp(2.4f)
+        val a = radius * 0.36f
+        canvas.drawLine(r.centerX() - a, r.centerY() - a, r.centerX() + a, r.centerY() + a, xPaint)
+        canvas.drawLine(r.centerX() + a, r.centerY() - a, r.centerX() - a, r.centerY() + a, xPaint)
+    }
+
     override fun onDraw(canvas: Canvas) {
         prevKey?.let { drawPreview(canvas, it) }
         if (popActive) drawPopup(canvas)
+        clearRect?.let { drawClear(canvas, it) }
     }
+
+    /** Sinov uçun: ⓧ tugmasi hozir körinib turibdimi. */
+    internal fun clearShown(): Boolean = clearRect != null
 
     private fun shadowColor(): Int = if (theme.isDark) 0x99000000.toInt() else 0x40000000
 
@@ -168,6 +219,12 @@ class OverlayView(context: Context) : View(context) {
             text.color = if (i == popSel) theme.accentText else theme.popupText
             text.textSize = min(r.height() * 0.5f, dp(26f))
             val label = popItems[i]
+            if (label == SETTINGS_ITEM) {
+                xPaint.color = text.color
+                Icons.gear(canvas, xPaint, r.centerX(), r.centerY(), min(r.height() * 0.46f, dp(24f)))
+                xPaint.style = Paint.Style.STROKE
+                continue
+            }
             val avail = r.width() - dp(6f)
             val w = text.measureText(label)
             if (w > avail && w > 0f) text.textSize = text.textSize * avail / w

@@ -220,7 +220,7 @@ imzolangan APK yig'adi va artefakt sifatida beradi. Imzo kaliti repoda emas, Git
 
 ## Ilhom manbasi
 
-Söz [UzNewAlphabet (UzAlphabet)](https://github.com/Yagafarov/UzNewAlphabet) loyihasidan ilhomlangan: bu Windows uçun kiçik dastur bölib, `o'`, `g'`, `sh`, `ch` ni `ö`, `ğ`, `ş`, `ç` ga almaştiradi. Muallif uni biroz amalda qöllab körgaç, yangi alifboni Android'da ham şunday qulay yozişni istadi va özining klaviaturasini yaratdi. Söz Android uçun alohida yozilgan, tizim klaviaturasi bölgan dastur.
+Söz [UzNewAlphabet (UzAlphabet)](https://github.com/Yagafarov/UzNewAlphabet) loyihasidan ilhomlangan: bu Windows uçun kiçik dastur bölib, `o'`, `g'`, `sh`, `ch` ni `ö`, `ğ`, `ş`, `ç` ga almaştiradi. Muallif uni biroz amalda qöllab körgaç, yangi alifboni Android'da ham şunday qulay yozişni istadi va özining klaviaturasini işlab çiqdi. Söz Android uçun alohida yozilgan, tizim klaviaturasi bölgan dastur.
 
 ## Bosqiçlar
 

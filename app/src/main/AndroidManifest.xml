@@ -3,8 +3,10 @@
 
     <!--
         Ataylab INTERNET ruxsati yo'q: ilova tarmoqqa ulana olmaydi (CI buni tekshiradi).
-        Yagona ruxsat — parollar omborini barmoq izi / PIN bilan ochish (oddiy ruxsat, so'ralmaydi).
+        Ruxsatlar: parollar omborini barmoq izi / PIN bilan ochish (oddiy ruxsat, so'ralmaydi) va
+        mikrofon (faqat ovozli kiritiş uçun, foydalanuvçidan söraladi).
     -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
     <!-- Tarjima: telefondagi tarjima ilovasini (Google Tarjimon va h.k.) topish uchun -->
@@ -37,6 +39,13 @@
 
         <activity
             android:name=".TranslateActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <activity
+            android:name=".MicPermissionActivity"
             android:excludeFromRecents="true"
             android:exported="false"
             android:taskAffinity=""

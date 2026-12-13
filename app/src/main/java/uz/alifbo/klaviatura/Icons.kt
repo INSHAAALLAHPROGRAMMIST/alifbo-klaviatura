@@ -125,6 +125,25 @@ object Icons {
         c.drawPath(place(clipboardTop, cx, cy, s), p)
     }
 
+    private val micBody = Path().apply {
+        addRoundRect(RectF(-0.28f, -0.8f, 0.28f, 0.2f), 0.28f, 0.28f, Path.Direction.CW)
+    }
+    private val micStand = Path().apply {
+        addArc(RectF(-0.55f, -0.55f, 0.55f, 0.48f), 0f, 180f)
+        moveTo(0f, 0.48f); lineTo(0f, 0.8f)
+        moveTo(-0.28f, 0.8f); lineTo(0.28f, 0.8f)
+    }
+
+    /** Ovozli kiritiş belgisi: mikrofon. */
+    fun mic(c: Canvas, p: Paint, cx: Float, cy: Float, s: Float) {
+        p.style = Paint.Style.FILL
+        c.drawPath(place(micBody, cx, cy, s), p)
+        stroke(p, s)
+        p.strokeWidth = s * 0.09f
+        c.drawPath(place(micStand, cx, cy, s), p)
+        p.style = Paint.Style.FILL
+    }
+
     private val expandPath = Path().apply {
         moveTo(0.2f, -0.75f); lineTo(0.75f, -0.75f); lineTo(0.75f, -0.2f)
         moveTo(0.75f, -0.75f); lineTo(0.18f, -0.18f)

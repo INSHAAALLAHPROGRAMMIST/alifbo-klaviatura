@@ -23,6 +23,8 @@ class KeyboardRoot(context: Context, listener: KeyboardListener) : FrameLayout(c
     private var clipboard: ClipboardPanel? = null
     private var vault: VaultPanel? = null
     private var trLangs: TrLangPanel? = null
+    private var voice: VoicePanel? = null
+    private var voiceHandler: VoiceHandler? = null
     private var theme: KbTheme = Themes.light
 
     private val onEmojiPick: (String) -> Unit
@@ -63,6 +65,7 @@ class KeyboardRoot(context: Context, listener: KeyboardListener) : FrameLayout(c
         clipboard?.applyTheme(t)
         vault?.applyTheme(t)
         trLangs?.applyTheme(t)
+        voice?.applyTheme(t)
     }
 
     val isEmojiShown: Boolean get() = emoji?.visibility == View.VISIBLE
@@ -71,6 +74,8 @@ class KeyboardRoot(context: Context, listener: KeyboardListener) : FrameLayout(c
     val isTrLangsShown: Boolean get() = trLangs?.visibility == View.VISIBLE
     val isTranslateShown: Boolean get() = translateOn
     val isEditorShown: Boolean get() = editor.visibility == View.VISIBLE
+    val isVoiceShown: Boolean get() = voice?.visibility == View.VISIBLE
+    val voicePanel: VoicePanel? get() = voice
 
     /** Muharrir balandligi (px) — ilova ekrani joyidan siljimasligi uçun xizmatga kerak. */
     val editorHeight: Int get() = if (isEditorShown) editor.layoutParams.height else 0
@@ -101,13 +106,13 @@ class KeyboardRoot(context: Context, listener: KeyboardListener) : FrameLayout(c
     /** Panel klaviatura bilan bir xil balandlikda (boshqa panel ochiq bo'lsa — o'shaniki). */
     private fun panelHeight(): Int {
         if (keyboard.visibility == View.VISIBLE && keyboard.height > 0) return keyboard.height
-        for (p in listOf<View?>(emoji, clipboard, vault, trLangs)) {
+        for (p in listOf<View?>(emoji, clipboard, vault, trLangs, voice)) {
             if (p != null && p.visibility == View.VISIBLE && p.height > 0) return p.height
         }
         return if (keyboard.height > 0) keyboard.height else keyboard.measuredHeight
     }
 
-    private fun anyPanelShown(): Boolean = isEmojiShown || isClipboardShown || isVaultShown || isTrLangsShown
+    private fun anyPanelShown(): Boolean = isEmojiShown || isClipboardShown || isVaultShown || isTrLangsShown || isVoiceShown
 
     private fun place(panel: View, h: Int) {
         if (panel.parent == null) body.addView(panel, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, h))
@@ -203,6 +208,31 @@ class KeyboardRoot(context: Context, listener: KeyboardListener) : FrameLayout(c
     fun hideTrLangs() {
         trLangs?.visibility = View.GONE
         if (!anyPanelShown()) keyboard.visibility = View.VISIBLE
+    }
+
+    /** Ovozli kiritiş paneli klaviatura o'rnida. */
+    fun showVoice(handler: VoiceHandler): VoicePanel {
+        val h = panelHeight()
+        emoji?.visibility = View.GONE
+        clipboard?.visibility = View.GONE
+        vault?.visibility = View.GONE
+        trLangs?.visibility = View.GONE
+        voiceHandler = handler
+        val panel = voice ?: VoicePanel(context) { voiceHandler }.also { voice = it }
+        place(panel, h)
+        panel.applyTheme(theme)
+        panel.visibility = View.VISIBLE
+        keyboard.visibility = View.GONE
+        strip.activeTool = 4
+        return panel
+    }
+
+    fun hideVoice() {
+        if (!isVoiceShown) return
+        voice?.visibility = View.GONE
+        voice?.keepScreenOn = false
+        if (!anyPanelShown()) keyboard.visibility = View.VISIBLE
+        strip.activeTool = if (isEditorShown) 3 else if (translateOn) 1 else -1
     }
 
     fun hideTranslate() {

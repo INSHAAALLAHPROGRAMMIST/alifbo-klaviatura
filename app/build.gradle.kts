@@ -20,7 +20,12 @@ android {
         val run = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
         versionCode = run
         versionName = "0.4.$run"
+        // ovozli kiritiş kutubxonasi (ONNX Runtime) uçun faqat telefon protsessorlari
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
+
+    // nativ kutubxona APK içida siqiladi: yuklab oliş kiçikroq
+    packaging { jniLibs { useLegacyPackaging = true } }
 
     signingConfigs {
         if (hasKeystore) {
@@ -67,6 +72,7 @@ android {
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.emoji2:emoji2-emojipicker:1.4.0")
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.22.0")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")

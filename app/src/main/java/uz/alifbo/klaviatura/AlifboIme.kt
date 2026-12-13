@@ -6,6 +6,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.inputmethodservice.InputMethodService
 import android.os.SystemClock
@@ -21,9 +22,12 @@ import android.widget.Toast
 import androidx.core.content.ContextCompat
 import java.io.File
 
-class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler, TranslateHandler, EditorHandler, VaultHandler {
+class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler, TranslateHandler, EditorHandler, VaultHandler, VoiceHandler {
 
     private lateinit var prefs: Prefs
+
+    // ovozli kiritiş: birinçi bosilganda tuziladi
+    private var voice: VoiceInput? = null
     private var root: KeyboardRoot? = null
 
     private var langs: List<Lang> = Lang.entries
@@ -155,17 +159,30 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler, Tran
         r.strip.onPick = { onSuggestion(it) }
         r.strip.onTool = { tool ->
             when {
-                tool == 0 -> toggleClipboardPanel()
-                tool == 3 -> if (editorOpen) closeEditor(true) else openEditor()
+                tool == 0 -> {
+                    stopVoice()
+                    toggleClipboardPanel()
+                }
+                // ovoz: tarjima qatori va muharrir oçiq qoladi, aytilgan matn oşanga yoziladi
+                tool == 4 -> toggleVoice()
+                tool == 3 -> {
+                    stopVoice()
+                    if (editorOpen) closeEditor(true) else openEditor()
+                }
                 // tarjima matni muharririda «A文» bosilsa — faqat yig'iladi, matn yöqolmaydi
-                tool == 1 && editorOpen && trMode -> closeEditor(true)
+                tool == 1 && editorOpen && trMode -> {
+                    stopVoice()
+                    closeEditor(true)
+                }
                 else -> {
+                    stopVoice()
                     closeEditor(true)
                     if (tool == 1) toggleTranslate() else toggleVaultPanel()
                 }
             }
         }
         r.strip.onClip = { pasteLatestClip() }
+        r.strip.voice = VoiceModel.isInstalled(filesDir)
         r.strip.onAction = { onStripAction(it) }
         root = r
         applyPrefs()
@@ -289,6 +306,94 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler, Tran
         saveClipboard()
         root?.updateClipboard(s.sorted())
         refreshSuggestions()
+    }
+
+    // ---------------------------------------------------------------- ovozli kiritiş
+
+    private fun toggleVoice() {
+        val r = root ?: return
+        if (r.isVoiceShown) {
+            stopVoice()
+            return
+        }
+        if (fieldKind.isPassword) {
+            toast("Parol maydonida ovozli kiritiş öçiq")
+            return
+        }
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            try {
+                startActivity(Intent(this, MicPermissionActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (t: Throwable) {
+                toast("Ruxsat oynasi oçilmadi")
+            }
+            return
+        }
+        r.hideEmoji()
+        r.hideClipboard()
+        r.hideVault()
+        r.hideTrLangs()
+        val panel = r.showVoice(this)
+        panel.listening(0f, 0)
+        // matn qaysi ilovada aytilgan bölsa, faqat öşanga yoziladi
+        val pkg = fieldPkg
+        val input = voice ?: VoiceInput(VoiceModel.dir(filesDir)).also { voice = it }
+        input.start(
+            onLevel = { level, seconds -> root?.voicePanel?.listening(level, seconds) },
+            onStop = { root?.voicePanel?.working() },
+            onResult = { onVoiceResult(pkg, it) },
+        )
+    }
+
+    private fun stopVoice() {
+        voice?.cancel()
+        root?.hideVoice()
+    }
+
+    private fun onVoiceResult(pkg: String, result: Result<String>) {
+        val raw = result.getOrElse {
+            root?.voicePanel?.message("Ovozni matnga aylantirib bölmadi: ${it.message}")
+            return
+        }
+        if (raw.isBlank()) {
+            root?.voicePanel?.message("Heç narsa eşitilmadi")
+            return
+        }
+        root?.hideVoice()
+        val text = VoiceText.script(raw, langs[langIdx])
+        val own = box
+        if (own != null) {
+            insertIntoBox(VoiceText.withSpace(own.before(), text))
+            return
+        }
+        val ic = currentInputConnection
+        // maydon almaşgan yoki klaviatura yopilgan: matn yöqolmasin, öşa ilovaga qaytilganda qöyiladi
+        if (ic == null || !isInputViewShown || pkg != fieldPkg || fieldKind.isPassword) {
+            pendingTranslation = pkg to text
+            return
+        }
+        typedThisSession = true
+        lastAutoCorrect = null
+        spacing.reset()
+        val before = try {
+            ic.getTextBeforeCursor(1, 0)
+        } catch (t: Throwable) {
+            null
+        }
+        ic.commitText(VoiceText.withSpace(before, text), 1)
+        afterInput()
+    }
+
+    override fun onVoiceDone() {
+        voice?.finish()
+    }
+
+    override fun onVoiceCancel() {
+        stopVoice()
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        voice?.trim()
     }
 
     // ---------------------------------------------------------------- yozuv almaştiriş va tarjima qatori
@@ -522,6 +627,7 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler, Tran
     }
 
     override fun onTrLangs() {
+        stopVoice()
         root?.showTrLangs(prefs.trTarget) { code ->
             prefs.trTarget = code
             trUndo = null
@@ -793,7 +899,7 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler, Tran
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
-        if (keyCode == KeyEvent.KEYCODE_BACK && editorOpen && isInputViewShown) {
+        if (keyCode == KeyEvent.KEYCODE_BACK && (editorOpen || root?.isVoiceShown == true) && isInputViewShown) {
             event.startTracking()
             return true
         }
@@ -802,6 +908,10 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler, Tran
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
         // «Orqaga» avval muharrirni yopadi (matn saqlanadi), klaviaturani emas
+        if (keyCode == KeyEvent.KEYCODE_BACK && root?.isVoiceShown == true && isInputViewShown) {
+            stopVoice()
+            return true
+        }
         if (keyCode == KeyEvent.KEYCODE_BACK && editorOpen && isInputViewShown) {
             closeEditor(true)
             return true
@@ -1092,6 +1202,8 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler, Tran
         root?.hideEmoji()
         root?.hideClipboard()
         root?.hideVault()
+        if (!restarting || fieldKind.isPassword) stopVoice()
+        root?.strip?.voice = VoiceModel.isInstalled(filesDir)
         applyPrefs()
         applyLayout()
         captureClipboard()
@@ -1141,6 +1253,9 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler, Tran
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        // yozib olinayotgan bölsa mikrofon darhol yopiladi; hisoblanayotgan natija saqlanadi
+        if (voice?.listening == true) voice?.cancel()
+        root?.hideVoice()
         closeEditor(true)
         closeTranslate()
         root?.hideEmoji()
@@ -1163,6 +1278,7 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler, Tran
             // ro'yxatda yo'q
         }
         Vault.lock()
+        voice?.release()
         super.onDestroy()
     }
 

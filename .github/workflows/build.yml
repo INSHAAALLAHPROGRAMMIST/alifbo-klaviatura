@@ -72,14 +72,14 @@ jobs:
           APK="$(ls app/build/outputs/apk/release/*.apk | head -1)"
           echo "APK: $APK"
           "$BT/aapt2" dump permissions "$APK" | tee permissions.txt
-          ALLOWED='^(android\.permission\.USE_BIOMETRIC|uz\.alifbo\.klaviatura\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION)$'
+          ALLOWED='^(android\.permission\.USE_BIOMETRIC|android\.permission\.RECORD_AUDIO|uz\.alifbo\.klaviatura\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION)$'
           EXTRA="$(grep 'uses-permission' permissions.txt | sed -E "s/.*name='([^']+)'.*/\1/" | grep -vE "$ALLOWED" || true)"
           if [ -n "$EXTRA" ]; then
             echo "XATO: kutilmagan ruxsat:"
             echo "$EXTRA"
             exit 1
           fi
-          echo "Ruxsatlar toza: INTERNET yo'q, faqat USE_BIOMETRIC (parollar)."
+          echo "Ruxsatlar toza: INTERNET yo'q; faqat USE_BIOMETRIC (parollar) va RECORD_AUDIO (ovozli kiritiş)."
 
       - name: Imzo sertifikati
         run: |

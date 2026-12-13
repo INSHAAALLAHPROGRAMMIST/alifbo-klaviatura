@@ -203,10 +203,26 @@ bormi» körsatkiçi ham HMAC bilan: ilova nomi ham, parol ham oçiq yozilmaydi.
 Rasmlar telefonning özidagi emoji şrifti bilan çiziladi. Emoji Unicode belgisi sifatida kiritiladi,
 şuning uçun Telegram'da çatda ko'rinişi Telegram'ning özi tanlagan emoji to'plamiga bog'liq.
 
+## Ovozli kiritiş
+
+Sozlamalardagi «Ovozli kiritiş» bölimida `soz-ovoz-model.zip` faylini bir marta tanlang; qatorda
+mikrofon tugmasi paydo böladi. Bosib gapiring, yana bosing: matn yangi alifboda (kirill klaviaturasida
+kirillda) yoziladi. Ovoz telefonning özida matnga aylantiriladi va saqlanmaydi. Model faqat kerak
+payti xotiraga yuklanadi va bir daqiqa işlatilmasa böşatiladi.
+
+Uçinçi tomon qismlari öz litsenziyasida; repodagi Hippocratic License va qö'şimça şartlar ularga
+taalluqli emas:
+
+- **Ovoz STT v1 220M** ([ali10x/ovoz-stt-v1-220m](https://huggingface.co/ali10x/ovoz-stt-v1-220m)),
+  [OvozAI](https://ovozai.uz/en), Apache-2.0. Asos model: GigaAM Multilingual, MIT, © 2024 GigaChat Team.
+  Model özgartirilmagan va APK içida kelmaydi.
+- **ONNX Runtime**, MIT, © Microsoft Corporation.
+
 ## Maxfiylik va xavfsizlik
 
-- `AndroidManifest.xml`'da **INTERNET ruxsati yöq**. Yagona ruxsat — `USE_BIOMETRIC` (parollar omborini
-  barmoq izi yoki PIN bilan oçiş; foydalanuvçidan söralmaydi). Tayyor APK'da yana androidx qöşadigan ichki
+- `AndroidManifest.xml`'da **INTERNET ruxsati yöq**. Ruxsatlar: `USE_BIOMETRIC` (parollar omborini
+  barmoq izi yoki PIN bilan oçiş; foydalanuvçidan söralmaydi) va `RECORD_AUDIO` (faqat ovozli kiritiş;
+  birinçi işlatişda söraladi). Tayyor APK'da yana androidx qöşadigan ichki
   `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` çiqadi: u ilovaning özi uçun va tarmoqqa aloqasi yöq.
   CI har yiğişda `aapt2 dump permissions` bilan tekşiradi va boşqa ruxsat çiqsa töxtaydi; manbada tarmoq
   API'si (`java.net`, `HttpURLConnection`, `WebView` va h.k.) paydo bölsa ham töxtaydi.

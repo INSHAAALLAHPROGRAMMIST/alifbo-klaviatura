@@ -219,6 +219,24 @@ class ScreensTest {
     }
 
     @Test
+    fun ovozRasmlari() {
+        val handler = object : VoiceHandler {
+            override fun onVoiceDone() {}
+            override fun onVoiceCancel() {}
+        }
+        for ((name, t) in listOf("yorug" to Themes.light, "qora" to Themes.dark)) {
+            val r = root(t, Lang.UZ, suggestions = listOf("yaxşi", "bugun", "juda"))
+            r.strip.voice = true
+            r.strip.expandable = true
+            save("ovoz_qatori_$name", r, screenW)
+            r.showVoice(handler).listening(0.7f, 12)
+            save("ovoz_paneli_$name", r, screenW)
+            r.voicePanel!!.message("Heç narsa eşitilmadi")
+            save("ovoz_xato_$name", r, screenW)
+        }
+    }
+
+    @Test
     fun bosilganHolat() {
         for ((name, t) in listOf("yorug" to Themes.light, "qora" to Themes.dark)) {
             val r = root(t, Lang.UZ, shift = Shift.CAPS, suggestions = listOf("Yaxşi", "Bugun", "Juda"))

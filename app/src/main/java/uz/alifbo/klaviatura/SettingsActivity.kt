@@ -3,11 +3,13 @@ package uz.alifbo.klaviatura
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.provider.OpenableColumns
 import android.provider.Settings
 import android.text.InputType
 import android.view.Gravity
@@ -40,6 +42,10 @@ class SettingsActivity : Activity() {
     private val langButtons = ArrayList<TextView>()
     private val layoutButtons = ArrayList<TextView>()
     private var previewLang: Lang = Lang.UZ
+
+    // ovozli kiritiş
+    private lateinit var voiceStatus: TextView
+    private lateinit var voiceDelete: View
 
     // parollar
     private lateinit var vaultStatus: TextView
@@ -96,6 +102,7 @@ class SettingsActivity : Activity() {
         buildPredictCard()
         buildClipboardCard()
         buildTranslateCard()
+        buildVoiceCard()
         buildVaultCard()
         buildLangCard()
         buildSourcesCard()
@@ -536,6 +543,7 @@ class SettingsActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         val uri = data?.data
         when (requestCode) {
+            REQ_VOICE -> if (resultCode == RESULT_OK && data != null) importVoiceModel(data)
             REQ_EXPORT -> {
                 val blob = pendingExport
                 pendingExport = null
@@ -587,6 +595,71 @@ class SettingsActivity : Activity() {
         }
     }
 
+    private fun buildVoiceCard() {
+        val c = card("Ovozli kiritiş")
+        voiceStatus = label("", 14f, ink)
+        c.addView(voiceStatus)
+        c.addView(pill("Model faylini tanlaş") {
+            val i = Intent(Intent.ACTION_OPEN_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("*/*")
+                .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+            startActivityForResult(i, REQ_VOICE)
+        }, lp().apply { topMargin = dpi(8) })
+        voiceDelete = pill("Modelni öçiriş") {
+            VoiceModel.delete(filesDir)
+            refreshVoiceCard()
+        }
+        c.addView(voiceDelete, lp().apply { topMargin = dpi(8) })
+        c.addView(
+            label(
+                "soz-ovoz-model.zip faylini bir marta tanlang (taxminan 170 MB, telefonda 235 MB joy oladi). " +
+                    "Keyin qatorda mikrofon tugmasi çiqadi: bosib gapiring, yana bosing — matn yoziladi. " +
+                    "Ovoz telefonning özida matnga aylantiriladi, heç qayerga yuborilmaydi va saqlanmaydi. " +
+                    "Model faqat işlatilayotganda xotiraga yuklanadi.",
+                12f, muted,
+            ),
+            lp().apply { topMargin = dpi(8) },
+        )
+        refreshVoiceCard()
+    }
+
+    private fun refreshVoiceCard() {
+        val ok = VoiceModel.isInstalled(filesDir)
+        voiceStatus.text = if (ok) "✓ Model örnatilgan" else "Model örnatilmagan"
+        voiceDelete.visibility = if (ok) View.VISIBLE else View.GONE
+    }
+
+    private fun importVoiceModel(data: Intent) {
+        val clip = data.clipData
+        val uris = if (clip != null) List(clip.itemCount) { clip.getItemAt(it).uri } else listOfNotNull(data.data)
+        voiceStatus.text = "Model köçirilyapti…"
+        val resolver = contentResolver
+        val dir = filesDir
+        Thread {
+            val result = runCatching {
+                val sources = uris.map { uri ->
+                    val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { q ->
+                        if (q.moveToFirst()) q.getString(0) else null
+                    } ?: uri.lastPathSegment.orEmpty()
+                    name to { checkNotNull(resolver.openInputStream(uri)) { "fayl oçilmadi" } }
+                }
+                VoiceModel.import(dir, sources)
+            }
+            runOnUiThread {
+                refreshVoiceCard()
+                result.onFailure { voiceStatus.text = "Köçirib bölmadi: ${it.message}" }
+                result.onSuccess { missing ->
+                    if (missing.isNotEmpty()) {
+                        voiceStatus.text = "Bu fayl mos emas. Yetişmaydi: ${missing.joinToString()}"
+                    } else if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                        requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), REQ_MIC)
+                    }
+                }
+            }
+        }.start()
+    }
+
     private fun buildSourcesCard() {
         val c = card("Manbalar")
         c.addView(
@@ -597,6 +670,8 @@ class SettingsActivity : Activity() {
                     "• UzCrawl — tahrirchi (Apache-2.0): özbekça Telegram bloglari\n" +
                     "• UzBooks — tahrirchi (Apache-2.0): özbekça badiiy kitoblar (faqat söz statistikasi)\n" +
                     "• Tatoeba — tatoeba.org (CC BY 2.0 FR): inglizça va ruscha gaplar\n" +
+                    "Ovozli kiritiş: Ovoz STT v1 220M — OvozAI (Apache-2.0), asos model GigaAM Multilingual " +
+                    "(MIT, © 2024 GigaChat Team); ONNX Runtime — Microsoft (MIT).\n" +
                     "Emoji paneli: AndroidX Emoji2 (Apache-2.0).",
                 13f, ink,
             ),
@@ -805,5 +880,7 @@ class SettingsActivity : Activity() {
     private companion object {
         const val REQ_EXPORT = 61
         const val REQ_IMPORT = 62
+        const val REQ_VOICE = 63
+        const val REQ_MIC = 64
     }
 }

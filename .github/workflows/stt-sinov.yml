@@ -1,0 +1,85 @@
+name: stt-sinov
+
+# Telefonda tezlik va xotirani ölçaydigan vaqtinçalik ilova (stt-sinov/).
+on:
+  push:
+    branches: [stt-sinov]
+    paths: ["stt-sinov/**", ".github/workflows/stt-sinov.yml"]
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: stt-sinov
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+
+      - name: Modelni yuklaş va tekşiriş
+        run: |
+          mkdir -p app/src/main/assets/model
+          cd app/src/main/assets/model
+          B=https://huggingface.co/ali10x/ovoz-stt-v1-220m/resolve/main
+          for f in onnx/features.onnx onnx/ctc.int8.onnx onnx/tokens.json LICENSE LICENSE-GigaAM; do
+            curl -sSfL --retry 3 -o "$(basename "$f")" "$B/$f"
+          done
+          sha256sum -c <<'SUM'
+          fe71ae019464c489959362abd8212cb99b2f4fb64fd013c25ce01c1ac56bec45  features.onnx
+          5b655fbea48b2bd7179baa28cca8bff76572d347d38b2ea194e595fda5d537f4  ctc.int8.onnx
+          SUM
+
+      - name: JVM testlari
+        run: gradle --no-daemon testDebugUnitTest
+
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Emulyatorda haqiqiy model bilan sinov
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          target: google_apis
+          ram-size: 4096M
+          disk-size: 6000M
+          working-directory: stt-sinov
+          script: gradle --no-daemon connectedDebugAndroidTest
+
+      - name: Imzo kaliti
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD_SECRET: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD_SECRET" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/alifbo.p12"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/alifbo.p12" >> "$GITHUB_ENV"
+            echo "KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD_SECRET" >> "$GITHUB_ENV"
+          fi
+
+      - name: APK yig'iş
+        run: gradle --no-daemon assembleRelease
+
+      - name: APK ma'lumoti
+        run: |
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          ls -l app/build/outputs/apk/release/
+          "$BT/aapt2" dump permissions app/build/outputs/apk/release/*.apk
+          "$BT/apksigner" verify --print-certs app/build/outputs/apk/release/*.apk | grep -E "DN|SHA-256"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stt-sinov-apk
+          path: stt-sinov/app/build/outputs/apk/release/*.apk
+          retention-days: 14
+          if-no-files-found: error

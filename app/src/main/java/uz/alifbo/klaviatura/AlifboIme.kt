@@ -141,6 +141,7 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler, Tran
         // ~2 MB modelni birinchi harf bosilishini kutmasdan fonda o'qib qo'yamiz
         val first = langs[langIdx]
         Thread { modelFor(first) }.apply { isDaemon = true }.start()
+        unpackBundledVoice(this) { root?.strip?.voice = VoiceModel.isInstalled(filesDir) }
         try {
             (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).addPrimaryClipChangedListener(clipListener)
         } catch (t: Throwable) {

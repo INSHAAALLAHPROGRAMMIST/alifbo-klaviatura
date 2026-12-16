@@ -205,7 +205,8 @@ Rasmlar telefonning özidagi emoji şrifti bilan çiziladi. Emoji Unicode belgis
 
 ## Ovozli kiritiş
 
-Sozlamalardagi «Ovozli kiritiş» bölimida `soz-ovoz-model.zip` faylini bir marta tanlang; qatorda
+Release'da ikki APK bor: `Soz-ovozli-….apk` (model içida, özi örnatiladi) va kiçik `Soz-….apk`.
+Kiçik variantda sozlamalardagi «Ovozli kiritiş» bölimida `soz-ovoz-model.zip` faylini bir marta tanlang; qatorda
 mikrofon tugmasi paydo böladi. Bosib gapiring, yana bosing: matn yangi alifboda (kirill klaviaturasida
 kirillda) yoziladi. Ovoz telefonning özida matnga aylantiriladi va saqlanmaydi. Model faqat kerak
 payti xotiraga yuklanadi va bir daqiqa işlatilmasa böşatiladi.
@@ -215,7 +216,7 @@ taalluqli emas:
 
 - **Ovoz STT v1 220M** ([ali10x/ovoz-stt-v1-220m](https://huggingface.co/ali10x/ovoz-stt-v1-220m)),
   [OvozAI](https://ovozai.uz/en), Apache-2.0. Asos model: GigaAM Multilingual, MIT, © 2024 GigaChat Team.
-  Model özgartirilmagan va APK içida kelmaydi.
+  Model özgartirilmagan; `Soz-ovozli` APK'si içida keladi.
 - **ONNX Runtime**, MIT, © Microsoft Corporation.
 
 ## Maxfiylik va xavfsizlik

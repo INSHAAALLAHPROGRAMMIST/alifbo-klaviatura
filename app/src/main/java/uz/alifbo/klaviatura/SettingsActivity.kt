@@ -46,6 +46,7 @@ class SettingsActivity : Activity() {
     // ovozli kiritiş
     private lateinit var voiceStatus: TextView
     private lateinit var voiceDelete: View
+    private lateinit var voiceRestore: View
 
     // parollar
     private lateinit var vaultStatus: TextView
@@ -611,9 +612,15 @@ class SettingsActivity : Activity() {
             refreshVoiceCard()
         }
         c.addView(voiceDelete, lp().apply { topMargin = dpi(8) })
+        voiceRestore = pill("Ilovadagi modelni tiklaş") {
+            VoiceModel.allowRestore(filesDir)
+            prepareBundledVoice()
+        }
+        c.addView(voiceRestore, lp().apply { topMargin = dpi(8) })
         c.addView(
             label(
-                "soz-ovoz-model.zip faylini bir marta tanlang (taxminan 170 MB, telefonda 235 MB joy oladi). " +
+                "«Soz-ovozli» ilovasida model özi örnatiladi. Oddiy ilovada soz-ovoz-model.zip faylini " +
+                    "bir marta tanlang (taxminan 170 MB, telefonda 235 MB joy oladi). " +
                     "Keyin qatorda mikrofon tugmasi çiqadi: bosib gapiring, yana bosing — matn yoziladi. " +
                     "Ovoz telefonning özida matnga aylantiriladi, heç qayerga yuborilmaydi va saqlanmaydi. " +
                     "Model faqat işlatilayotganda xotiraga yuklanadi.",
@@ -622,12 +629,24 @@ class SettingsActivity : Activity() {
             lp().apply { topMargin = dpi(8) },
         )
         refreshVoiceCard()
+        prepareBundledVoice()
+    }
+
+    private fun prepareBundledVoice() {
+        if (!hasBundledVoice(this) || VoiceModel.isRemoved(filesDir) || VoiceModel.isInstalled(filesDir)) {
+            refreshVoiceCard()
+            return
+        }
+        voiceStatus.text = "Model tayyorlanyapti…"
+        voiceRestore.visibility = View.GONE
+        unpackBundledVoice(this) { refreshVoiceCard() }
     }
 
     private fun refreshVoiceCard() {
         val ok = VoiceModel.isInstalled(filesDir)
         voiceStatus.text = if (ok) "✓ Model örnatilgan" else "Model örnatilmagan"
         voiceDelete.visibility = if (ok) View.VISIBLE else View.GONE
+        voiceRestore.visibility = if (!ok && hasBundledVoice(this)) View.VISIBLE else View.GONE
     }
 
     private fun importVoiceModel(data: Intent) {

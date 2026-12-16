@@ -5,10 +5,17 @@ on:
     branches: [main]
     paths-ignore: ["**.md"]
   workflow_dispatch:
+    inputs:
+      release:
+        description: "Ikki APK (oddiy va ovoz modeli bilan) yig'ib, release qilish"
+        type: boolean
+        default: false
 
 jobs:
   apk:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -87,7 +94,34 @@ jobs:
           "$BT/apksigner" verify --print-certs app/build/outputs/apk/release/*.apk | grep -E "DN|SHA-256"
 
       - uses: actions/upload-artifact@v4
+        if: ${{ !inputs.release }}
         with:
           name: alifbo-apk
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
+
+      # Bitta release'da ikki APK: oddiy va ovoz modeli içiga qöşilgani
+      - name: Modelli APK va release
+        if: ${{ inputs.release }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="0.4.$GITHUB_RUN_NUMBER"
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          mkdir out
+          cp app/build/outputs/apk/release/*.apk "out/Soz-$V.apk"
+          gh release download soz-v0.4.56 -p soz-ovoz-model.zip -D out
+          echo "e21742a18a8465ebb9b4034bf6476304526c00907f437467d5f58821317e20a0  out/soz-ovoz-model.zip" | sha256sum -c
+          cp out/soz-ovoz-model.zip app/src/main/assets/
+          gradle --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/*.apk "out/Soz-ovozli-$V.apk"
+          unzip -l "out/Soz-ovozli-$V.apk" | grep -q 'assets/soz-ovoz-model.zip'
+          if unzip -l "out/Soz-$V.apk" | grep -q 'soz-ovoz-model.zip'; then echo "oddiy APK'da model bor"; exit 1; fi
+          "$BT/apksigner" verify --print-certs "out/Soz-ovozli-$V.apk" | grep -E "DN|SHA-256"
+          ls -l out
+          {
+            cat .github/RELEASE_NOTES_SOZ.md
+            printf '\n### SHA-256\n'
+            (cd out && sha256sum *) | awk '{print "- `" $2 "`: `" $1 "`"}'
+          } > notes.md
+          gh release create "soz-v$V" out/* --target "$GITHUB_SHA" --prerelease --title "Söz $V" --notes-file notes.md

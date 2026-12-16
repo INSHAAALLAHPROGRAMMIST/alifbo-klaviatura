@@ -62,6 +62,20 @@ class VoiceTest {
     }
 
     @Test
+    fun ilovadagiModelBirMartaYoyiladiVaOchirilgachQaytmaydi() {
+        val dir = tmp.newFolder()
+        val bytes = zip("a.onnx" to "AAA", "tokens.json" to "TTT")
+        val bundled = { ByteArrayInputStream(bytes) as InputStream }
+        assertFalse(VoiceModel.unpackBundled(dir, null, files))
+        assertTrue(VoiceModel.unpackBundled(dir, bundled, files))
+        assertFalse(VoiceModel.unpackBundled(dir, bundled, files))
+        VoiceModel.delete(dir)
+        assertFalse(VoiceModel.unpackBundled(dir, bundled, files))
+        VoiceModel.allowRestore(dir)
+        assertTrue(VoiceModel.unpackBundled(dir, bundled, files))
+    }
+
+    @Test
     fun ctcTakrorVaBoshBelgi() {
         val path = listOf(0, 0, 2, 0, 1, 1)
         val scores = FloatArray(path.size * 3)

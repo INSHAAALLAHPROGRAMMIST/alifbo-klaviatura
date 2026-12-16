@@ -6,7 +6,8 @@ import java.security.MessageDigest
 import java.util.zip.ZipInputStream
 
 /**
- * Ovozli kiritiş modeli: APK içida kelmaydi (235 MB), foydalanuvçi faylni özi tanlaydi.
+ * Ovozli kiritiş modeli (235 MB). Oddiy APK'da kelmaydi: foydalanuvçi faylni özi tanlaydi.
+ * Modelli APK'da (Soz-ovozli) zip ilova içida keladi va birinçi işga tuşişda yoyiladi.
  * Faqat quyidagi aniq fayllar (SHA-256 böyiça) qabul qilinadi.
  */
 object VoiceModel {
@@ -17,13 +18,37 @@ object VoiceModel {
         "tokens.json" to "5d1556216349acc3740be43200329f1cb18a9b0a157263b5bfd6db82ec8e7e0c",
     )
 
+    /** Modelli APK'dagi va foydalanuvçi tanlaydigan zip nomi. */
+    const val ZIP = "soz-ovoz-model.zip"
+
     fun dir(filesDir: File): File = File(filesDir, "voice")
+
+    /** Foydalanuvçi modelni öçirganini eslab qoladi: ilovadagi nusxa özi qayta yoyilmasin. */
+    private fun removedMark(filesDir: File) = File(filesDir, "voice-removed")
+
+    fun isRemoved(filesDir: File): Boolean = removedMark(filesDir).exists()
+
+    fun allowRestore(filesDir: File) {
+        removedMark(filesDir).delete()
+    }
 
     fun isInstalled(filesDir: File, files: Map<String, String> = FILES): Boolean =
         files.keys.all { File(dir(filesDir), it).isFile }
 
+    @Synchronized
     fun delete(filesDir: File) {
         dir(filesDir).deleteRecursively()
+        removedMark(filesDir).createNewFile()
+    }
+
+    /**
+     * Ilova içida kelgan zip'ni yoyadi. [bundled] null bölsa (oddiy APK), model bor bölsa yoki
+     * foydalanuvçi uni öçirgan bölsa, heç narsa qilmaydi. Yoyilgan bölsa true qaytadi.
+     */
+    @Synchronized
+    fun unpackBundled(filesDir: File, bundled: (() -> InputStream)?, files: Map<String, String> = FILES): Boolean {
+        if (bundled == null || isRemoved(filesDir) || isInstalled(filesDir, files)) return false
+        return import(filesDir, listOf(ZIP to bundled), files).isEmpty()
     }
 
     /**
@@ -31,6 +56,7 @@ object VoiceModel {
      * Papka nomlari hisobga olinmaydi, notanış fayllar taşlab ketiladi, xeşi mos kelmagani yozilmaydi.
      * Qaytadi: hali yetişmayotgan fayllar nomi (böş bölsa — model tayyor).
      */
+    @Synchronized
     fun import(
         filesDir: File,
         sources: List<Pair<String, () -> InputStream>>,
@@ -51,7 +77,9 @@ object VoiceModel {
                 }
             }
         }
-        return files.keys.filterNot { File(dir, it).isFile }
+        val missing = files.keys.filterNot { File(dir, it).isFile }
+        if (missing.isEmpty()) allowRestore(filesDir)
+        return missing
     }
 
     private fun save(dir: File, name: String, input: InputStream, sha256: String) {

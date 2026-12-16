@@ -24,6 +24,9 @@ android {
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
+    // ovoz modeli zip'i (modelli APK'da) qayta siqilmaydi
+    androidResources { noCompress += "zip" }
+
     // nativ kutubxona APK içida siqiladi: yuklab oliş kiçikroq
     packaging { jniLibs { useLegacyPackaging = true } }
 

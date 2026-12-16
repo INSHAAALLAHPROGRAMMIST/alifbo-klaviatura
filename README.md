@@ -1,13 +1,13 @@
 # Söz — yangi özbek alifbosi uçun aqlli Android klaviatura
 
 Tizim klaviaturasi (`InputMethodService`): Telegram'da, brauzerda, SMS'da — har qanday ilovada işlaydi.
-Ilova nomi «Söz»; ichki identifikator (`uz.alifbo.klaviatura`) va repo nomi özgarmagan, şuning uçun
+Ilova nomi «Söz»; içki identifikator (`uz.alifbo.klaviatura`) va repo nomi özgarmagan, şuning uçun
 yangi versiyalar avvalgisining ustidan örnatilaveradi.
 Loyiha [UzNewAlphabet](https://github.com/Yagafarov/UzNewAlphabet) dasturidan ilhomlangan ([pastga qarang](#ilhom-manbasi)).
 
 **Qisqaça**
 
-- Yangi özbek alifbosi (`Ö Ğ Ş Ç`, tutuq belgisi), QWERTY'dan tashqari özbekça tezkor va bir qöllik maketlar
+- Yangi özbek alifbosi (`Ö Ğ Ş Ç`, tutuq belgisi), QWERTY'dan taşqari özbekça tezkor va bir qöllik maketlar
 - Oflayn söz tahmini, tuzatiş, tinişdan keyin probel va katta harf
 - Nusxalar tarixi (bufer), emoji, töliq ekran muharriri
 - Oflayn yozuv almaştiriş (kirill / yangi alifbo / eski imlo) va tarjima ilovasiga uzatiş
@@ -25,10 +25,10 @@ Maket 2026-yil 21-oktyabrda imzolangan **O'RQ-1184-son** qonundagi alifboga asos
 A B D E F G Ğ H I J K L M N O Ö P Q R S Ş Ç T U V X Y Z   +  ʼ (tutuq belgisi, U+02BC)
 ```
 
-QWERTY joylashuvi to'liq saqlangan (10 / 9 / 7 tugma): `w` örnida tutuq belgisi `ʼ`, `c` örnida `ç`;
+QWERTY joylaşuvi töliq saqlangan (10 / 9 / 7 tugma): `w` örnida tutuq belgisi `ʼ`, `c` örnida `ç`;
 `ş`, `ğ`, `ö` esa `s`, `g`, `o` tugmalari içida — burçakda kiçik harf bölib körinadi, tugmani
-yuqoriga sürib yoki uzoq bosib yoziladi.
-Katta harf `Locale.ROOT` bilan: `i → I` (turkcha `İ` emas).
+yuqoriga surib yoki uzoq bosib yoziladi.
+Katta harf `Locale.ROOT` bilan: `i → I` (turkça `İ` emas).
 
 ## Maketlar
 
@@ -50,7 +50,7 @@ Hamma tillarda: yuqori qatordagi harfni uzoq bosiş — raqam; `?123` va `=\<` s
 Sozlamalarda QWERTY örniga tanlanadi. `tools/optimize-layout.mjs` hisoblagan: harf va harf
 juftlari çastotasi 113 mln sözli özbekça modeldan, yoziş vaqti ikki baş barmoqli Fitts modelidan
 (bitta barmoq ketma-ket bossa masofaga qarab sekinroq, navbatlaşsa tez), keyin millionlab
-joylaşuv ichidan eng tezi topildi (bir necha boşlang'ich nuqtadan bir xil natija):
+joylaşuv içidan eng tezi topildi (bir neça boşlanğiç nuqtadan bir xil natija):
 
 ```
 ʼ x p f e │ z m q v h
@@ -58,18 +58,18 @@ joylaşuv ichidan eng tezi topildi (bir necha boşlang'ich nuqtadan bir xil nati
    a g i  │ b n r t
 ```
 
-Unlilar chap, undoşlar ö'ng baş barmoqda: barmoq navbatlaşuvi 80% (QWERTY'da 50%), model bölyiça
+Unlilar çap, undoşlar öng baş barmoqda: barmoq navbatlaşuvi 80% (QWERTY'da 50%), model böyiça
 bir harfga 172 ms (QWERTY'da 259 ms), ya'ni ~34% tez. Bu nazariy baho; amalda könikiş uçun
-bir necha hafta kerak.
+bir neça hafta kerak.
 
 ```
 node tools/optimize-layout.mjs app/src/main/assets/lm_uz.bin --iters 600000 --restarts 8 --seed 7
 ```
 
-### Bir qöl maketi (faqat ö'ng baş barmoq)
+### Bir qöl maketi (faqat öng baş barmoq)
 
 Xuddi şu usul, lekin hamma bosiş bitta barmoqda: navbatlaşuv yöq, har söz oxirida probelga borib
-qaytiladi, ö'ng baş barmoq uçun chap va yuqori çetlar noqulayroq (`--mode one`):
+qaytiladi, öng baş barmoq uçun çap va yuqori çetlar noqulayroq (`--mode one`):
 
 ```
 ʼ f v e g d t y p x
@@ -77,25 +77,25 @@ qaytiladi, ö'ng baş barmoq uçun chap va yuqori çetlar noqulayroq (`--mode on
   h k m n i s b
 ```
 
-Tez-tez keladigan harflar markazda yonma-yon: ketma-ket ikki harf orasidagi o'rtaça masofa 3,8 dan
-2,2 tugmaga tuşadi, model bölyiça bir bosişga 352 ms (QWERTY'da 425 ms), ya'ni ~17% tez.
+Tez-tez keladigan harflar markazda yonma-yon: ketma-ket ikki harf orasidagi örtaça masofa 3,8 dan
+2,2 tugmaga tuşadi, model böyiça bir bosişga 352 ms (QWERTY'da 425 ms), ya'ni ~17% tez.
 Tezkor maket bir qölda faqat ~4% yaxşi bölgani uçun alohida maket qilindi.
 
 ```
 node tools/optimize-layout.mjs app/src/main/assets/lm_uz.bin --mode one --iters 1000000 --restarts 8 --seed 99
 ```
 
-Har qanday tugmani yuqoriga sürish — uning birinçi qö'şimça belgisi (yaşirin harf yoki raqam).
-Probelni yonga sürish yoki globusni bosiş — tilni almaştiradi; globus içida emoji ham bor:
-globusni yuqoriga sürish — emoji paneli, uzoq bosiş — emoji va til tanlagiç.
+Har qanday tugmani yuqoriga suriş — uning birinçi qöşimça belgisi (yaşirin harf yoki raqam).
+Probelni yonga suriş yoki globusni bosiş — tilni almaştiradi; globus içida emoji ham bor:
+globusni yuqoriga suriş — emoji paneli, uzoq bosiş — emoji va til tanlagiç.
 Şu oynaning oxiridagi ⚙ bandi klaviaturaning öz sozlamalarini oçadi.
 
 ## Söz tahmini va oflayn modellar
 
-Klaviatura tepasidagi qatorda 3 ta taklif: eng yaxşisi o'rtada. Yozilayotgan sözni tugatadi,
+Klaviatura tepasidagi qatorda 3 ta taklif: eng yaxşisi örtada. Yozilayotgan sözni tugatadi,
 söz tugagaç keyingisini taklif qiladi. Hammasi oflayn:
 
-- `app/src/main/assets/lm_<til>.bin` — tayyor model (ALM2): lug'at, chastota, keyingi söz jadvali
+- `app/src/main/assets/lm_<til>.bin` — tayyor model (ALM2): luğat, çastota, keyingi söz jadvali
   va 2–4 oldingi sözli kontekst jadvallari (uzunroq mos kelgan ibora ustun turadi; quyi tartib bilan
   bir xil natija beradigan kontekstlar saqlanmaydi).
   `tools/build-model.mjs` matn korpusidan yasaydi, `tools/query-model.mjs` mustaqil tekşiradi.
@@ -104,24 +104,24 @@ söz tugagaç keyingisini taklif qiladi. Hammasi oflayn:
   (ODC-By 1.0; 5,6 mln hujjat, ~6 mlrd söz) yasalgan. Bitta server buni 6 soatda ulgurmaydi, şuning uçun
   `.github/workflows/corpus.yml` 136 faylni 34 serverda parallel sanaydi (`tools/count-shard.mjs`),
   `tools/merge-model.mjs` esa sanoqlarni birlaştirib model yozadi. Kirill modeli korpusning haqiqiy
-  kirill hujjatlaridan quriladi (quyidagi so'zlaşuv bölagi esa unga lotindan transliteratsiya qilinadi).
-- Korpus rasmiy matnga og'ir (kutubxona, arxiv, qonunlar; Telegram atigi ~1,6%), şuning uçun
-  `.github/workflows/corpus-mix.yml` unga so'zlaşuv manbalarini qöşadi:
+  kirill hujjatlaridan quriladi (quyidagi sözlaşuv bölagi esa unga lotindan transliteratsiya qilinadi).
+- Korpus rasmiy matnga oğir (kutubxona, arxiv, qonunlar; Telegram atigi ~1,6%), şuning uçun
+  `.github/workflows/corpus-mix.yml` unga sözlaşuv manbalarini qöşadi:
   [UzCrawl](https://huggingface.co/datasets/tahrirchi/uz-crawl) Telegram bloglari (Apache-2.0) va
   [UzBooks](https://huggingface.co/datasets/tahrirchi/uz-books) badiiy kitoblari (Apache-2.0; `lat` ning
-  birinçi 4 fayli, `--fiction` filtri). Bu bölak ×32 og'irlik oladi (8, 16, 32 sinalgan;
+  birinçi 4 fayli, `--fiction` filtri). Bu bölak ×32 oğirlik oladi (8, 16, 32 sinalgan;
   "xayrli tong", "tuğilgan kun" kabi iboralar 32 da eng yaxşi). Sanoqlar yozişdan oldin ~1e8 sözli
   korpus şkalasiga keltiriladi (`--norm`): ilovadagi ball qoidalari şunga sozlangan.
-  Özbekça harflarsiz yozilgan xato şakllar lug'atdan çiqariladi (`--confusion-ratio 22`): kirill
+  Özbekça harflarsiz yozilgan xato şakllar luğatdan çiqariladi (`--confusion-ratio 22`): kirill
   klaviaturasidan (`булган`, `kup`, `xozir`) va apostrofsiz lotindan (`bolgan`, `togri`). Aks holda ilova
   ularni ma'lum söz deb tuzatmasdi yoki "bulgan" ni "bölgan" emas, "bulğan" qilardi.
-- Inglizça va ruscha modellar — [Tatoeba](https://tatoeba.org) (CC BY 2.0 FR),
+- Inglizça va rusça modellar — [Tatoeba](https://tatoeba.org) (CC BY 2.0 FR),
   `.github/workflows/models.yml`. Hamma modellar artefakt bölib çiqadi, tekşirilgaç
-  `app/src/main/assets/` ga qö'şiladi. `tools/seed/` — kiçik boşlang'ich matnlar.
+  `app/src/main/assets/` ga qöşiladi. `tools/seed/` — kiçik boşlanğiç matnlar.
 - Eski yozuvdan yordam (sozlamada öçiriladi): yangi alifboga könikkunça `s` yozilsa `ş` bilan
   boşlanadigan sözlar ham taklif qilinadi (`o → ö`, `g → ğ`), eski odatdagi `sh`, `oʼ`, `gʼ` esa
   `ş`, `ö`, `ğ` deb tuşuniladi. Almaştirilgan har harf uçun kiçik jarima bor.
-- Shaxsiy örganiş: siz yozgan sözlar `files/personal_<til>.txt` da, faqat telefonda.
+- Şaxsiy örganiş: siz yozgan sözlar `files/personal_<til>.txt` da, faqat telefonda.
   Parol, email, havola va "taklifsiz" maydonlarda tahmin ham, örganiş ham öçiq.
 
 ```
@@ -132,10 +132,10 @@ node tools/query-model.mjs app/src/main/assets/lm_uz.bin --check --next men --pr
 
 ## Tuzatiş
 
-Yozilgan söz lug'atda bölmasa, tuzatilgan şakli tahmin qatorining örtasida çiqadi. Yangi alifbo
+Yozilgan söz luğatda bölmasa, tuzatilgan şakli tahmin qatorining örtasida çiqadi. Yangi alifbo
 harflariga oid xatolar (`sh → ş`, `oʼ/o'/o\` → ö`, `gʼ → ğ`, `s → ş`, `o → ö`, `g → ğ`) eng yuqori
 ustunlikda, keyin oddiy xatolar (bitta harf tuşgan, ortiqça, almaşgan yoki örni almaşgan).
-Avtomatik tuzatiş yoniq bölsa, probel yoki tinish belgisi bosilganda söz almaştiriladi
+Avtomatik tuzatiş yoniq bölsa, probel yoki tiniş belgisi bosilganda söz almaştiriladi
 (tuzatiş urğu rangida körsatiladi); darhol orqaga öçiriş — asl söz qaytadi va endi tuzatilmaydi.
 
 ## Tiniş, probel va katta harf
@@ -157,7 +157,7 @@ Avtomatik tuzatiş yoniq bölsa, probel yoki tinish belgisi bosilganda söz alma
 
 Nusxa olingan har bir matn telefonda saqlanadi (`files/clipboard.txt`): eng yangisi tepada,
 eskilari turaveradi (qadalmaganlardan oxirgi 100 tasi, qadalganlari çeksiz). Tahmin qatoridagi 📋
-tugmasi panelni oçadi: bosiş — yoziladi, ☆ — qadab qö'yiş, ✕ — öçiriş, «Tozalaş» — qadalmaganlarni
+tugmasi panelni oçadi: bosiş — yoziladi, ☆ — qadab qöyiş, ✕ — öçiriş, «Tozalaş» — qadalmaganlarni
 öçiriş. Yangi nusxa 15 daqiqa davomida maydonga yozişdan oldin qatorda taklif qilinadi.
 Parol menejerlari `IS_SENSITIVE` deb belgilagan nusxalar saqlanmaydi, parol maydonlarida taklif yöq.
 
@@ -183,14 +183,14 @@ Parol maydonlarida bu qator öçiq; maxfiy deb belgilangan nusxa unga qöyilmayd
   tugmasi çiqadi: butun matn katta oynada, kursor bilan tahrirlanadi. «✓ Tayyor» saqlaydi (maydonda faqat
   özgargan qism almaştiriladi), «Bekor» özgartirmaydi. Maydon orada özgargan bölsa ustidan yozilmaydi,
   matn buferga nusxalanadi. Parol maydonlarida öçiq.
-- Öçiriş tugmasi bosib turilsa, tepasida dumaloq ⓧ çiqadi: barmoqni şunga sürib qöyib yuborilsa butun matn
+- Öçiriş tugmasi bosib turilsa, tepasida dumaloq ⓧ çiqadi: barmoqni şunga surib qöyib yuborilsa butun matn
   öçadi; tugmaning özida qöyib yuborilsa heç narsa öçmaydi.
 
 ## Parollar ombori
 
 Kiriş maydonidan çiqilganda login (email / telefon / foydalanuvçi nomi) va parol şifrlab eslab qolinadi;
 keyingi safar qatorda 🔑 — telefon qulfi bilan tasdiqlab töldiriladi. Zaif parol yozilsa yoki yangi parol
-maydonida kuçli parol taklif qilinadi. Bosh parol bilan şifrlangan zaxira nusxa olinadi.
+maydonida kuçli parol taklif qilinadi. Boş parol bilan şifrlangan zaxira nusxa olinadi.
 
 Ombor: AndroidKeyStore'dagi RSA-2048 (maxfiy kalit faqat telefon qulfi tasdiqlangandan keyin 5 daqiqa
 işlaydi) + AES-256-GCM. Qulfli paytda yangi parol oçiq kalit bilan şifrlab qöyiladi. «Bu ilovada parol
@@ -199,9 +199,9 @@ bormi» körsatkiçi ham HMAC bilan: ilova nomi ham, parol ham oçiq yozilmaydi.
 
 ## Emoji
 
-`androidx.emoji2:emoji2-emojipicker` (rasmiy, Apache 2.0): toifalar, so'nggilar, teri ranglari.
+`androidx.emoji2:emoji2-emojipicker` (rasmiy, Apache 2.0): toifalar, sönggilar, teri ranglari.
 Rasmlar telefonning özidagi emoji şrifti bilan çiziladi. Emoji Unicode belgisi sifatida kiritiladi,
-şuning uçun Telegram'da çatda ko'rinişi Telegram'ning özi tanlagan emoji to'plamiga bog'liq.
+şuning uçun Telegram'da çatda körinişi Telegram'ning özi tanlagan emoji töplamiga boğliq.
 
 ## Ovozli kiritiş
 
@@ -211,7 +211,7 @@ mikrofon tugmasi paydo böladi. Bosib gapiring, yana bosing: matn yangi alifboda
 kirillda) yoziladi. Ovoz telefonning özida matnga aylantiriladi va saqlanmaydi. Model faqat kerak
 payti xotiraga yuklanadi va bir daqiqa işlatilmasa böşatiladi.
 
-Uçinçi tomon qismlari öz litsenziyasida; repodagi Hippocratic License va qö'şimça şartlar ularga
+Uçinçi tomon qismlari öz litsenziyasida; repodagi Hippocratic License va qöşimça şartlar ularga
 taalluqli emas:
 
 - **Ovoz STT v1 220M** ([ali10x/ovoz-stt-v1-220m](https://huggingface.co/ali10x/ovoz-stt-v1-220m)),
@@ -223,7 +223,7 @@ taalluqli emas:
 
 - `AndroidManifest.xml`'da **INTERNET ruxsati yöq**. Ruxsatlar: `USE_BIOMETRIC` (parollar omborini
   barmoq izi yoki PIN bilan oçiş; foydalanuvçidan söralmaydi) va `RECORD_AUDIO` (faqat ovozli kiritiş;
-  birinçi işlatişda söraladi). Tayyor APK'da yana androidx qöşadigan ichki
+  birinçi işlatişda söraladi). Tayyor APK'da yana androidx qöşadigan içki
   `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` çiqadi: u ilovaning özi uçun va tarmoqqa aloqasi yöq.
   CI har yiğişda `aapt2 dump permissions` bilan tekşiradi va boşqa ruxsat çiqsa töxtaydi; manbada tarmoq
   API'si (`java.net`, `HttpURLConnection`, `WebView` va h.k.) paydo bölsa ham töxtaydi.
@@ -232,7 +232,7 @@ taalluqli emas:
 ## Qurişi
 
 Kompyuterga heç nima örnatilmaydi: GitHub Actions (`.github/workflows/build.yml`) testlarni işlatadi,
-imzolangan APK yig'adi va artefakt sifatida beradi. Imzo kaliti repoda emas, GitHub sirlarida
+imzolangan APK yiğadi va artefakt sifatida beradi. Imzo kaliti repoda emas, GitHub sirlarida
 (`KEYSTORE_B64`, `KEYSTORE_PASSWORD`); nusxasi kompyuterda `klaviatura-kalit` papkasida.
 
 ## Ilhom manbasi
@@ -241,12 +241,12 @@ Söz [UzNewAlphabet (UzAlphabet)](https://github.com/Yagafarov/UzNewAlphabet) lo
 
 ## Bosqiçlar
 
-1. Asos: 4 maket, belgilar, emoji, tema, sozlamalar ✔ (shu versiya)
-2. Tahmin: oflayn lug'at, keyingi söz, shaxsiy örganiş (faqat qurilmada)
-3. Sayqal: so'z tuzatish ✔, qö'sh probel → nuqta ✔, tinişdan keyin probel ✔, vaqtinçalik buferlar ✔
+1. Asos: 4 maket, belgilar, emoji, tema, sozlamalar ✔ (şu versiya)
+2. Tahmin: oflayn luğat, keyingi söz, shaxsiy örganiş (faqat qurilmada)
+3. Sayqal: söz tuzatiş ✔, qöş probel → nuqta ✔, tinişdan keyin probel ✔, vaqtinçalik buferlar ✔
 
 ## Litsenziya
 
-Bu loyiha **Hippocratic License 3.0** (Copyleft va Military Activities modullari) hamda muallifning qö'şimça şartlari ostida beriladi: [`LICENSE`](LICENSE) (huquqiy kuçi inglizça matnda), özbekça tuşuntirma: [`LICENSE-uz.md`](LICENSE-uz.md).
+Bu loyiha **Hippocratic License 3.0** (Copyleft va Military Activities modullari) hamda muallifning qöşimça şartlari ostida beriladi: [`LICENSE`](LICENSE) (huquqiy kuçi inglizça matnda), özbekça tuşuntirma: [`LICENSE-uz.md`](LICENSE-uz.md).
 
-Qisqaça: kod bepul va ochiq, lekin **qurol va mudofaa sanoatida, insonlar hayotiga xavf soluvçi tizimlarda, harom oziq-ovqat (spirtli içimlik, çöçqa, it, muşuk, eşak göşti va boşqalar) sanoatida hamda inson axloqi, ta'limi va tarbiyasiga ziyon yetkazuvçi sohalarda ishlatilmaydi.** Bu litsenziya ishlatiş sohasini çeklagani uçun «oçiq manba» (OSI) litsenziyasi emas.
+Qisqaça: kod bepul va oçiq, lekin **qurol va mudofaa sanoatida, insonlar hayotiga xavf soluvçi tizimlarda, harom oziq-ovqat (spirtli içimlik, çöçqa, it, muşuk, eşak göşti va boşqalar) sanoatida hamda inson axloqi, ta'limi va tarbiyasiga ziyon yetkazuvçi sohalarda işlatilmaydi.** Bu litsenziya işlatiş sohasini çeklagani uçun «oçiq manba» (OSI) litsenziyasi emas.

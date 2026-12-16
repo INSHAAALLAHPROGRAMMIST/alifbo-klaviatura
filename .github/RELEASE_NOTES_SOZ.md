@@ -13,4 +13,4 @@ Android 8.0 va undan yangi. Avvalgi Söz ustidan örnatiladi. Modelli variant ö
 Modelli variant telefonda jami taxminan 450 MB joy oladi (ilova içidagi nusxa va yoyilgan model).
 
 ### Model va litsenziya
-[Ovoz STT v1 220M](https://huggingface.co/ali10x/ovoz-stt-v1-220m) (int8 ONNX), [OvozAI](https://ovozai.uz/en), **Apache-2.0**; asos model GigaAM Multilingual, MIT, © 2024 GigaChat Team. Model özgartirilmagan; litsenziya matnlari zip içida. Repodagi Hippocratic License va qö'şimça şartlar modelga taalluqli emas.
+[Ovoz STT v1 220M](https://huggingface.co/ali10x/ovoz-stt-v1-220m) (int8 ONNX), [OvozAI](https://ovozai.uz/en), **Apache-2.0**; asos model GigaAM Multilingual, MIT, © 2024 GigaChat Team. Model özgartirilmagan; litsenziya matnlari zip içida. Repodagi Hippocratic License va qöşimça şartlar modelga taalluqli emas.

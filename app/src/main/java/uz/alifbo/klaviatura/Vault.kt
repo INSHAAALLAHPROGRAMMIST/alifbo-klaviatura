@@ -113,16 +113,26 @@ enum class FieldKind {
             "имя польз", "foydalanuvchi", "pochta", "account", "hisob",
         )
 
+        /**
+         * [inputType] parol maydonini bildiradimi: matnli parol turlari yoki raqamli parol (PIN).
+         * Maydon turini aniqlaşda ham, bufer taklifini öçiriş uçun ham şu bitta funksiya işlatiladi.
+         */
+        fun isPasswordType(inputType: Int): Boolean {
+            val cls = inputType and InputType.TYPE_MASK_CLASS
+            val v = inputType and InputType.TYPE_MASK_VARIATION
+            return (cls == InputType.TYPE_CLASS_TEXT && (
+                v == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
+                    v == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
+                    v == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
+                )) || (cls == InputType.TYPE_CLASS_NUMBER && v == InputType.TYPE_NUMBER_VARIATION_PASSWORD)
+        }
+
         fun of(info: EditorInfo): FieldKind {
             val type = info.inputType
             val cls = type and InputType.TYPE_MASK_CLASS
             val v = type and InputType.TYPE_MASK_VARIATION
             val hint = (info.hintText?.toString() ?: "").lowercase()
-            val pass = (cls == InputType.TYPE_CLASS_TEXT && (
-                v == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
-                    v == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
-                    v == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
-                )) || (cls == InputType.TYPE_CLASS_NUMBER && v == InputType.TYPE_NUMBER_VARIATION_PASSWORD)
+            val pass = isPasswordType(type)
             if (pass) return if (NEW_HINTS.any { it in hint }) NEW_PASSWORD else PASSWORD
             if (cls == InputType.TYPE_CLASS_PHONE) return USER
             if (cls != InputType.TYPE_CLASS_TEXT) return OTHER

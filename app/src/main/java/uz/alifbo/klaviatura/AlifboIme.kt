@@ -1236,15 +1236,8 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler, Tran
         if (pkg == fieldPkg) action()
     }
 
-    /** Parol maydonlarida bufer taklif qilinmaydi. */
-    private fun isSensitiveField(info: EditorInfo): Boolean {
-        val variation = info.inputType and InputType.TYPE_MASK_VARIATION
-        return (info.inputType and InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_TEXT && (
-            variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
-                variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
-                variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
-            )
-    }
+    /** Parol va PIN (raqamli parol) maydonlarida bufer taklif qilinmaydi. */
+    private fun isSensitiveField(info: EditorInfo): Boolean = FieldKind.isPasswordType(info.inputType)
 
     override fun onFinishInput() {
         closeEditor(true)

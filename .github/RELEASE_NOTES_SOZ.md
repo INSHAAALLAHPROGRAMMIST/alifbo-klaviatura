@@ -1,6 +1,11 @@
 **Söz** — yangi özbek alifbosi uçun Android klaviaturasi. **Internetga ulanmaydi** (INTERNET ruxsati yöq).
 
-Yangilik: endi ovoz modeli içiga qöşilgan variant ham bor. Bu variant telefonda hali sinalmagan.
+Yangilik (bufer maxfiyligi):
+- PIN (raqamli parol) maydonida bufer taklif qilinmaydi.
+- Qadalmagan nusxalar muddatdan keyin o'zi öçadi: sozlamalarda 1, 6, 12 yoki 24 soat, standart 24 soat. Qadalganlar qoladi.
+- 4–8 xonali kodlar (SMS tasdiq kodi) va bank karta raqamlari buferga umuman qö'şilmaydi.
+
+Testlar CI'da yaşil ötdi; bu özgarişlar telefonda hali sinalmagan. Ovoz modeli içiga qöşilgan variant ham telefonda hali sinalmagan.
 
 | Fayl | Kimga |
 |---|---|

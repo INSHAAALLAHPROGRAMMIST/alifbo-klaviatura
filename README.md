@@ -156,10 +156,20 @@ Avtomatik tuzatiş yoniq bölsa, probel yoki tiniş belgisi bosilganda söz alma
 ## Bufer (nusxalar tarixi)
 
 Nusxa olingan har bir matn telefonda saqlanadi (`files/clipboard.txt`): eng yangisi tepada,
-eskilari turaveradi (qadalmaganlardan oxirgi 100 tasi, qadalganlari çeksiz). Tahmin qatoridagi 📋
+eskilari qadar turadi (qadalmaganlardan oxirgi 100 tasi, qadalganlari çeksiz). Tahmin qatoridagi 📋
 tugmasi panelni oçadi: bosiş — yoziladi, ☆ — qadab qöyiş, ✕ — öçiriş, «Tozalaş» — qadalmaganlarni
 öçiriş. Yangi nusxa 15 daqiqa davomida maydonga yozişdan oldin qatorda taklif qilinadi.
-Parol menejerlari `IS_SENSITIVE` deb belgilagan nusxalar saqlanmaydi, parol maydonlarida taklif yöq.
+
+Maxfiylik qoidalari:
+
+- Qadalmagan nusxalar muddatdan keyin o'zi öçadi: sozlamalarning «Bufer» bölimida 1, 6, 12 yoki 24 soat
+  (standart — 24 soat). Qadalganlarga muddat qö'llanmaydi. Eskilari bufer oçilganda, yangi nusxada va
+  fayl öqilganda süpiriladi.
+- Parol menejerlari `IS_SENSITIVE` deb belgilagan nusxalar saqlanmaydi.
+- Yolg'iz turgan 4–8 xonali kod («482913», «482 913») va Luhn tekşiruvidan ötgan 13–19 xonali karta
+  raqami buferga umuman qö'şilmaydi; fayldagi eskilari ham süpiriladi. Matn içidagi kod («Kod: 482913»)
+  ushlanmaydi. Mantiq `ClipGuard.kt` da, testlari `ClipboardPrivacyTest.kt` da.
+- Parol va PIN (raqamli parol) maydonlarida bufer taklif qilinmaydi (`FieldKind.isPasswordType`).
 
 ## Yozuv almaştiriş va tarjima
 

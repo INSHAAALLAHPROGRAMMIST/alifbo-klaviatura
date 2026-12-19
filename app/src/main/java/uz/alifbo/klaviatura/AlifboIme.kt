@@ -205,8 +205,21 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler, Tran
         } catch (t: Throwable) {
             ClipboardStore()
         }
+        // eski matnlar fayldan o'qilganda ham muddati o'tganlari va kodlar darhol süpiriladi
+        s.sweep(System.currentTimeMillis(), clipTtlMs())
         clipboard = s
         return s
+    }
+
+    private fun clipTtlMs(): Long = prefs.clipboardTtlHours * 3_600_000L
+
+    /** Muddati o'tgan va maxfiyga o'xshash (kod, karta) qadalmagan nusxalarni o'chiradi; qadalganlar qoladi. */
+    private fun sweepClipboard() {
+        val s = clipboardStore()
+        if (s.sweep(System.currentTimeMillis(), clipTtlMs())) {
+            saveClipboard()
+            root?.updateClipboard(s.sorted())
+        }
     }
 
     private fun saveClipboard() {
@@ -222,9 +235,15 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler, Tran
 
     /**
      * Yangi nusxani tarixga qo'shadi. Parol menejerlari "maxfiy" (IS_SENSITIVE) deb belgilagan
-     * nusxalar saqlanmaydi.
+     * nusxalar, shuningdek 4–8 xonali kodlar va karta raqamlari ([ClipGuard]) saqlanmaydi.
+     * Har safar muddati o'tgan eski nusxalar ham süpirib tashlanadi.
      */
     private fun captureClipboard() {
+        try {
+            sweepClipboard()
+        } catch (t: Throwable) {
+            // fayl o'qilmasa — keyingi safar
+        }
         if (!prefs.clipboardHistory) return
         try {
             val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
@@ -232,6 +251,7 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler, Tran
             if (clip.description?.extras?.getBoolean("android.content.extra.IS_SENSITIVE", false) == true) return
             if (clip.itemCount == 0) return
             val text = clip.getItemAt(0).coerceToText(this)?.toString() ?: return
+            if (ClipGuard.looksSecret(text)) return
             val store = clipboardStore()
             val latest = store.latest()
             if (latest != null && latest.text == text) return
@@ -268,7 +288,7 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler, Tran
         if (r.isClipboardShown) {
             r.hideClipboard()
         } else {
-            captureClipboard()
+            captureClipboard() // muddati o'tganlarni ham süpiradi
             r.showClipboard(clipboardStore().sorted(), this)
             updateSecureFlag()
         }

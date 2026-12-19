@@ -350,12 +350,30 @@ class SettingsActivity : Activity() {
     private fun buildClipboardCard() {
         val c = card("Bufer")
         switchRow(c, "Nusxalar tarixini saqlaş", prefs.clipboardHistory) { prefs.clipboardHistory = it }
+        c.addView(label("Qadalmagan nusxalar saqlanadigan muddat", 15f, ink), lp().apply { topMargin = dpi(12) })
+        val ttlRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val ttlChips = ArrayList<TextView>()
+        val ttlChoices = Prefs.CLIP_TTL_CHOICES
+        ttlChoices.forEachIndexed { i, hours ->
+            val b = chip("$hours soat") {
+                prefs.clipboardTtlHours = hours
+                ttlChips.forEachIndexed { j, other -> styleChip(other, ttlChoices[j] == hours) }
+            }
+            styleChip(b, hours == prefs.clipboardTtlHours)
+            ttlChips.add(b)
+            ttlRow.addView(b, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                if (i < ttlChoices.size - 1) marginEnd = dpi(6)
+            })
+        }
+        c.addView(ttlRow, lp().apply { topMargin = dpi(6) })
         c.addView(
             label(
-                "Nusxa olingan har bir matn şu yerda saqlanadi: eng yangisi tepada, eskilari ham turaveradi. " +
-                    "Tahmin qatoridagi 📋 tugmasi tarixni oçadi; ☆ — qadab qö'yiş, ✕ — öçiriş. Yangi nusxa " +
-                    "15 daqiqa davomida yozişdan oldin qatorda taklif qilinadi. Parol menejerlari maxfiy deb " +
-                    "belgilagan nusxalar saqlanmaydi va parol maydonlarida taklif qilinmaydi. Tarix faqat telefonda.",
+                "Nusxa olingan har bir matn şu yerda saqlanadi: eng yangisi tepada. Qadalmagan nusxalar " +
+                    "yuqoridagi muddatdan keyin o'zi öçadi; qadalganlar (☆) qoladi. Tahmin qatoridagi 📋 tugmasi " +
+                    "tarixni oçadi; ☆ — qadab qö'yiş, ✕ — öçiriş. Yangi nusxa 15 daqiqa davomida yozişdan oldin " +
+                    "qatorda taklif qilinadi. Parol menejerlari maxfiy deb belgilagan nusxalar, 4–8 xonali kodlar " +
+                    "(SMS tasdiq kodi) va bank karta raqamlari umuman saqlanmaydi. Parol va PIN maydonlarida taklif " +
+                    "qilinmaydi. Tarix faqat telefonda.",
                 12f, muted,
             ),
             lp().apply { topMargin = dpi(6) },

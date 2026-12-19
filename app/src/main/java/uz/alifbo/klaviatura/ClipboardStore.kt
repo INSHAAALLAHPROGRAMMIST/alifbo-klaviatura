@@ -32,6 +32,7 @@ class ClipboardStore(
     fun add(text: String, now: Long): Boolean {
         val t = if (text.length > maxLength) text.substring(0, maxLength) else text
         if (t.isBlank()) return false
+        if (ClipGuard.looksSecret(t)) return false
         val i = items.indexOfFirst { it.text == t }
         if (i >= 0 && items[i].time == now) return false
         val pinned = i >= 0 && items[i].pinned
@@ -52,6 +53,16 @@ class ClipboardStore(
 
     fun remove(text: String) {
         if (items.removeAll { it.text == text }) dirty = true
+    }
+
+    /**
+     * Qadalmagan nusxalardan [maxAgeMs] dan eskilarini va maxfiyga o'xshash matnlarni ([ClipGuard]) o'chiradi.
+     * Qadalganlarga tegilmaydi. Biror narsa o'chirilsa true.
+     */
+    fun sweep(now: Long, maxAgeMs: Long): Boolean {
+        val changed = items.removeAll { !it.pinned && (now - it.time > maxAgeMs || ClipGuard.looksSecret(it.text)) }
+        if (changed) dirty = true
+        return changed
     }
 
     /** Qadalmaganlarni o'chiradi. */

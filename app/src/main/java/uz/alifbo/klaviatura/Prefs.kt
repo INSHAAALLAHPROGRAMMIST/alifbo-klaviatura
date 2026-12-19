@@ -69,6 +69,11 @@ class Prefs(private val context: Context) {
         get() = bool("clipHistory", true)
         set(v) = putBool("clipHistory", v)
 
+    /** Qadalmagan nusxalar shuncha soatdan keyin o'chiriladi ([CLIP_TTL_CHOICES] dan biri). */
+    var clipboardTtlHours: Int
+        get() = int("clipTtlH", CLIP_TTL_DEFAULT_H).coerceIn(1, 24)
+        set(v) = putInt("clipTtlH", v)
+
     /** Bufer tarixini o'chirganda oshiriladi: klaviatura xotiradagi nusxani tashlab yuboradi. */
     var clipboardEpoch: Int
         get() = int("clipEpoch", 0)
@@ -150,5 +155,11 @@ class Prefs(private val context: Context) {
             Configuration.UI_MODE_NIGHT_YES
         if (themeMode == 3) return Themes.custom(colorBg, colorKey, colorText, colorAccent)
         return Themes.preset(themeMode, night) ?: if (night) Themes.dark else Themes.light
+    }
+
+    companion object {
+        /** Bufer muddati tanlovlari (soat) va standarti. */
+        val CLIP_TTL_CHOICES: List<Int> = listOf(1, 6, 12, 24)
+        const val CLIP_TTL_DEFAULT_H = 24
     }
 }

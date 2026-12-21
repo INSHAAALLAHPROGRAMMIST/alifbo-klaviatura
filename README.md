@@ -5,6 +5,8 @@ Ilova nomi «Söz»; içki identifikator (`uz.alifbo.klaviatura`) va repo nomi �
 yangi versiyalar avvalgisining ustidan örnatilaveradi.
 Loyiha [UzNewAlphabet](https://github.com/Yagafarov/UzNewAlphabet) dasturidan ilhomlangan ([pastga qarang](#ilhom-manbasi)).
 
+Sahifasi va yuklab oliş: [asqotar.uz/ilova/soz](https://asqotar.uz/ilova/soz/)
+
 <img src="docs/ekran-klaviatura.png" width="420" alt="Ekran rasmi"> <img src="docs/ekran-bufer.png" width="420" alt="Ekran rasmi">
 
 **Qisqaça**

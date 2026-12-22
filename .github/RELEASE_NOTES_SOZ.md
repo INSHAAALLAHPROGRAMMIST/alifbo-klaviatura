@@ -8,7 +8,7 @@ Yangilik (parollar ombori):
 
 **Yangilagaç:** sozlamalardan yangi zaxira nusxa oling.
 
-Testlar CI'da yaşil ötdi; bu özgarişlar telefonda hali sinalmagan. Ovoz modeli içiga qöşilgan variant ham telefonda hali sinalmagan.
+Testlar CI'da yaşil ötdi. Telefonda sinalgan: Moodle ilovasida parolni söraş va saqlaş (kiçik variantda). Telefonda hali sinalmagan: buzilgan omborni zaxiradan tiklaş va şu versiyaning ovozli varianti.
 
 | Fayl | Kimga |
 |---|---|

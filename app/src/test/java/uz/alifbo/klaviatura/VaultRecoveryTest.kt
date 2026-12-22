@@ -25,7 +25,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /** Telefon kalitlari örnida: haqiqiy şifrlaş, lekin qulf va bekor böliş qölda boşqariladi. */
-private class FakeKeys : VaultKeys {
+internal class FakeKeys : VaultKeys {
     var secure = true
     var authed = true
     var invalid = false

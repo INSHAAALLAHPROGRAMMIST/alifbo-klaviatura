@@ -211,6 +211,10 @@ qilingani bosilsa, u ham saqlanadi. Boş parol bilan şifrlangan zaxira nusxa ol
 Android klaviaturaga sayt manzilini aytmaydi, hamma sayt bitta ilova bölib körinadi. Avval saqlangan parolni paneldan
 qölda tanlaş mumkin. Moodle kabi veb asosli ilovalarda parol odatdagidek saqlanadi.
 
+**Avtotöldiriş xizmati** (sinov) şu çegarani yeçadi: sozlamalarda Söz tanlansa, Android unga brauzerdagi sayt manzilini
+beradi. Har sayt paroli alohida saqlanadi va faqat aynan öşa saytda taklif qilinadi; `https` paroli `http` sahifada
+çiqmaydi. Manzil faqat taniş, telefon bilan kelgan yoki dökondan örnatilgan brauzerdan qabul qilinadi. Android 9 dan işlaydi.
+
 Ombor oçilmay qolsa (masalan, ekran qulfi olib taşlangan bölsa), «Zaxiradan tiklaş» yangi ombor oçib, zaxiradagi
 parollarni tiklaydi; eski fayl çetga olib qöyiladi.
 

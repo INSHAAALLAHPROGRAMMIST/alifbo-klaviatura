@@ -17,6 +17,7 @@ import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.autofill.AutofillManager
 import android.view.inputmethod.InputMethodManager
 import android.widget.CheckBox
 import android.widget.EditText
@@ -52,6 +53,7 @@ class SettingsActivity : Activity() {
 
     // parollar
     private lateinit var vaultStatus: TextView
+    private lateinit var autofillStatus: TextView
 
     private var pageBg = 0
     private var cardBg = 0
@@ -429,7 +431,7 @@ class SettingsActivity : Activity() {
         c.addView(
             label(
                 "Ilovada parol yozganingizda qatorda «Eslab qoliş» çiqadi: bossangiz, Söz login va parolni şifrlab " +
-                    "saqlaydi. Brauzerda çiqmaydi: klaviatura saytni ajrata olmaydi. Keyingi safar parol maydonida qatorda 🔑 çiqadi — bosilsa, telefon " +
+                    "saqlaydi. Keyingi safar parol maydonida qatorda 🔑 çiqadi — bosilsa, telefon " +
                     "qulfi (barmoq izi yoki PIN) bilan tasdiqlab töldirasiz. Zaif parol yozsangiz yoki yangi parol " +
                     "maydonida, qatorda kuçli parol taklif qilinadi. Parollar telefonning himoyalangan qismidagi " +
                     "kalit bilan şifrlanadi va heç qaçon internetga çiqmaydi.",
@@ -445,14 +447,43 @@ class SettingsActivity : Activity() {
             ),
             lp().apply { topMargin = dpi(6) },
         )
-        c.addView(pill("Zaxira nusxa oliş") { exportVault() }, lp().apply { topMargin = dpi(10) })
+        c.addView(label("Brauzerdagi parollar", 15f, ink, bold = true), lp().apply { topMargin = dpi(14) })
+        autofillStatus = label("", 13f, muted)
+        c.addView(autofillStatus, lp().apply { topMargin = dpi(4) })
+        c.addView(
+            label(
+                "Yoqilsa, Söz sayt manzilini Android'dan oladi: har sayt paroli alohida saqlanadi va faqat öşa saytda " +
+                    "taklif qilinadi. Telefonda bunday xizmat odatda bitta böladi: Söz tanlansa, hozirgisi (Google, " +
+                    "Yandex) öçadi, undagi parollar öz joyida qoladi. Chrome'da yana bitta sozlama kerak bölişi " +
+                    "mumkin: Sozlamalar → Avtotöldiriş xizmatlari → boşqa xizmat.",
+                12f, muted,
+            ),
+            lp().apply { topMargin = dpi(4) },
+        )
+        c.addView(pill("Söz'ni avtotöldirişga tanlaş") { chooseAutofill() }, lp().apply { topMargin = dpi(8) })
+        c.addView(pill("Zaxira nusxa oliş") { exportVault() }, lp().apply { topMargin = dpi(18) })
         c.addView(pill("Zaxiradan tiklaş") { importVault() }, lp().apply { topMargin = dpi(8) })
         c.addView(pill("Hamma parollarni öçiriş") { wipeVault() }, lp().apply { topMargin = dpi(8) })
         refreshVaultCard()
     }
 
+    private fun chooseAutofill() {
+        try {
+            startActivity(Intent(Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE, Uri.parse("package:$packageName")))
+        } catch (t: Throwable) {
+            toastLong("Bu telefonda avtotöldiriş sozlamasi oçilmadi")
+        }
+    }
+
+    private fun autofillOn(): Boolean = try {
+        getSystemService(AutofillManager::class.java)?.hasEnabledAutofillServices() == true
+    } catch (t: Throwable) {
+        false
+    }
+
     private fun refreshVaultCard() {
         if (!::vaultStatus.isInitialized) return
+        autofillStatus.text = if (autofillOn()) "✓ Yoqilgan" else "Öçiq: brauzerda parol saqlanmaydi"
         vaultStatus.text = if (!VaultCrypto.isDeviceSecure(this)) {
             "⚠ Telefonda ekran qulfi yöq: parollarni saqlaş uçun avval PIN yoki grafik kalit qöying."
         } else {

@@ -2,6 +2,7 @@ package uz.alifbo.klaviatura
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.text.InputType
@@ -30,7 +31,24 @@ object WebField {
         "com.reddit.frontpage", "com.snapchat.android", "com.pinterest", "com.tencent.mm", "ru.ok.android",
     )
 
+    private val STORES = setOf(
+        "com.android.vending", "com.sec.android.app.samsungapps", "com.xiaomi.mipicks",
+        "com.huawei.appmarket", "ru.vk.store",
+    )
+
     private val cache = HashMap<String, Boolean>()
+
+    /**
+     * Sayt manzilini aytganda işonsa böladigan brauzer: taniş va telefon bilan kelgan yoki dökondan örnatilgan.
+     * Fayldan örnatilgan soxta «brauzer» istalgan sayt nomini aytib, uning parolini olib qöyişi mumkin.
+     */
+    fun isTrustedBrowser(ctx: Context, pkg: String): Boolean = pkg in KNOWN && try {
+        val pm = ctx.packageManager
+        val system = pm.getApplicationInfo(pkg, 0).flags and ApplicationInfo.FLAG_SYSTEM != 0
+        system || pm.getInstallerPackageName(pkg) in STORES
+    } catch (t: Throwable) {
+        false
+    }
 
     /** [wasUnknown] — şu ilovadagi oldingi holat: parol körsatilganda maydon turi vebligini aytmay qoladi. */
     fun isUnknownSite(ctx: Context, pkg: String, inputType: Int, wasUnknown: Boolean): Boolean =

@@ -113,19 +113,13 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler, Tran
     private var fieldPkg = ""
     private var incognito = false
 
-    /** Maydon veb-sahifa içida: qaysi sayt ekani noma'lum, parol saqlanmaydi va özi töldirilmaydi. */
+    /** Brauzerdagi maydon: qaysi sayt ekani noma'lum, parol saqlanmaydi va özi töldirilmaydi. */
     private var fieldWeb = false
 
     /** Ombordan yozilgan parol: uni qayta saqlaş taklif qilinmaydi. */
     private var filledPass: String? = null
-    private val saveRequest = SaveRequest()
+    private val login = LoginSession()
     private var unlockInFlight = false
-
-    /** Oxirgi tark etilgan qisqa matn maydoni (login bo'lishi mumkin): (ilova, matn, vaqt). Faqat xotirada. */
-    private var lastUser: Triple<String, String, Long>? = null
-
-    /** Joriy kirish maydonidagi oxirgi ko'rilgan matn (faqat xotirada, maydon almashganda tozalanadi). */
-    private var liveText: String? = null
 
     /** Login to'ldirilgach keyingi parol maydoniga yoziladigan parol: (ilova, parol, vaqt). */
     private var queuedPass: Triple<String, String, Long>? = null
@@ -981,10 +975,7 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler, Tran
     private fun trackField() {
         if (fieldKind == FieldKind.OTHER || fieldPkg.isEmpty() || fieldPkg == packageName) return
         val ic = currentInputConnection ?: return
-        fieldText(ic)?.let {
-            liveText = it
-            saveRequest.see(it)
-        }
+        fieldText(ic)?.let { login.see(it) }
     }
 
     /** Bu maydondagi parolni saqlaş mumkinmi. */
@@ -992,26 +983,18 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler, Tran
         fieldPkg.isNotEmpty() && fieldPkg != packageName
 
     /** Şu ilovada yaqinda yozilgan login (bölmasa boş). */
-    private fun recentUser(): String =
-        lastUser?.takeIf { it.first == fieldPkg && System.currentTimeMillis() - it.third < 10 * 60_000L }?.second ?: ""
+    private fun recentUser(): String = login.user(fieldPkg, System.currentTimeMillis())
 
-    /** Maydondan chiqilganda: login bo'lsa eslab turadi, parol bo'lsa faqat söralganda shifrlab saqlaydi. */
-    private fun captureCredential() {
+    /**
+     * Maydondan chiqilganda: login bo'lsa eslab turadi, parol bo'lsa faqat söralganda shifrlab saqlaydi.
+     * [connected] = false: ulaniş endi yangi maydonniki, undan öqilmaydi.
+     */
+    private fun captureCredential(connected: Boolean = true) {
         if (fieldKind == FieldKind.OTHER || fieldPkg.isEmpty() || fieldPkg == packageName) return
         if (incognito || unlockInFlight || fieldWeb || !prefs.vaultAutoSave) return
-        val fresh = currentInputConnection?.let { fieldText(it) }
-        when (fieldKind) {
-            FieldKind.USER, FieldKind.SHORT_TEXT -> {
-                val t = (fresh?.takeIf { it.isNotEmpty() } ?: liveText ?: return).trim()
-                if (t.isNotEmpty() && t.length <= 100 && '\n' !in t) lastUser = Triple(fieldPkg, t, System.currentTimeMillis())
-            }
-            FieldKind.PASSWORD, FieldKind.NEW_PASSWORD -> {
-                if (fresh != null) saveRequest.see(fresh)
-                val pass = saveRequest.result() ?: return
-                if (pass != filledPass) rememberCredential(recentUser(), pass)
-            }
-            else -> {}
-        }
+        val fresh = if (connected) currentInputConnection?.let { fieldText(it) } else null
+        val pass = login.leave(fieldPkg, fieldKind, fresh, System.currentTimeMillis()) ?: return
+        if (pass != filledPass) rememberCredential(recentUser(), pass)
     }
 
     private fun rememberCredential(user: String, pass: String) {
@@ -1135,7 +1118,7 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler, Tran
         typedThisSession = true
         if (fieldKind.isPassword) replaceField(ic, password) else ic.commitText(password, 1)
         if (canSavePassword()) {
-            saveRequest.want(password)
+            login.save.want(password)
         } else {
             Toast.makeText(this, "Söz bu parolni eslab qolmaydi: uni özingiz saqlab qöying", Toast.LENGTH_LONG).show()
         }
@@ -1172,12 +1155,12 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler, Tran
         } else if (Vault.hasEntriesFor(this, fieldPkg)) {
             list.add(StripAction(ACT_OPEN, StripAction.ICON_KEY, "Saqlangan parol"))
         }
-        val typed = if (fieldKind.isPassword) liveText ?: (if (ic != null) fieldText(ic).orEmpty() else "") else ""
+        val typed = if (fieldKind.isPassword) login.live ?: (if (ic != null) fieldText(ic).orEmpty() else "") else ""
         if (canSavePassword() && typed.length in SaveRequest.MIN..SaveRequest.MAX && typed != filledPass) {
             // yozilgandan keyin birinçi örinda: qatorga ikkita tugma siğadi
             val user = recentUser()
             val name = when {
-                saveRequest.wanted -> "✓ Eslab qolinadi"
+                login.save.wanted -> "✓ Eslab qolinadi"
                 user.isEmpty() -> "Eslab qoliş"
                 else -> "Eslab qoliş: $user"
             }
@@ -1201,7 +1184,7 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler, Tran
                 if (mine.size == 1 && !fieldWeb) fillCred(mine[0]) else showVaultPanel()
             }
             ACT_SAVE -> {
-                saveRequest.toggle()
+                login.save.toggle()
                 refreshSuggestions()
             }
             ACT_GEN -> genPassword?.let { onVaultUseGenerated(it) }
@@ -1226,15 +1209,17 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler, Tran
     override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
         val pkg = attribute.packageName ?: ""
+        val kind = if (attribute.inputType == InputType.TYPE_NULL) FieldKind.OTHER else FieldKind.of(attribute)
+        val moved = LoginSession.moved(restarting, fieldPkg, pkg, fieldKind, kind)
+        if (restarting && moved) captureCredential(connected = false)
         if (pkg != fieldPkg) genPassword = null
+        fieldWeb = WebField.isUnknownSite(this, pkg, attribute.inputType, wasUnknown = restarting && pkg == fieldPkg && fieldWeb)
         fieldPkg = pkg
-        fieldKind = if (attribute.inputType == InputType.TYPE_NULL) FieldKind.OTHER else FieldKind.of(attribute)
-        fieldWeb = WebField.isWebType(attribute.inputType) || WebField.isBrowser(this, pkg)
+        fieldKind = kind
         incognito = attribute.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0
-        if (!restarting) {
+        if (moved) {
             filledPass = null
-            saveRequest.reset()
-            liveText = null
+            login.reset()
         }
     }
 

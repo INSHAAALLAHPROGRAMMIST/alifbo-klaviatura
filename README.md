@@ -207,8 +207,9 @@ foydalanuvçi nomi) va parol şifrlab saqlanadi, bosilmasa saqlanmaydi. Keyingi 
 bilan tasdiqlab töldiradi. Zaif parol yozilsa yoki yangi parol maydonida kuçli parol taklif qilinadi; taklif
 qilingani bosilsa, u ham saqlanadi. Boş parol bilan şifrlangan zaxira nusxa olinadi.
 
-**Brauzerda** (va ilova içida oçilgan veb-sahifada) parol saqlanmaydi va özi töldirilmaydi: Android klaviaturaga
-sayt manzilini aytmaydi, hamma sayt bitta ilova bölib körinadi. Avval saqlangan parolni paneldan qölda tanlaş mumkin.
+**Brauzerda** (va Telegram, Instagram kabi ilovalar içida oçilgan saytda) parol saqlanmaydi va özi töldirilmaydi:
+Android klaviaturaga sayt manzilini aytmaydi, hamma sayt bitta ilova bölib körinadi. Avval saqlangan parolni paneldan
+qölda tanlaş mumkin. Moodle kabi veb asosli ilovalarda parol odatdagidek saqlanadi.
 
 Ombor oçilmay qolsa (masalan, ekran qulfi olib taşlangan bölsa), «Zaxiradan tiklaş» yangi ombor oçib, zaxiradagi
 parollarni tiklaydi; eski fayl çetga olib qöyiladi.

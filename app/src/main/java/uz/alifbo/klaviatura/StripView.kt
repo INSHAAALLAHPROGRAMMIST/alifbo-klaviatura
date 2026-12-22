@@ -252,7 +252,11 @@ class StripView(context: Context) : View(context) {
             val shown = TextUtils.ellipsize(a.text, text, rect.width() - dp(42f), TextUtils.TruncateAt.END).toString()
             val fm = text.fontMetrics
             text.textAlign = Paint.Align.LEFT
+            // uzun login qöşni tugma ustiga çiqib ketmasin
+            canvas.save()
+            canvas.clipRect(rect.left, rect.top, rect.right - dp(8f), rect.bottom)
             canvas.drawText(shown, rect.left + dp(30f), rect.centerY() - (fm.ascent + fm.descent) / 2f, text)
+            canvas.restore()
             text.textAlign = Paint.Align.CENTER
         }
     }

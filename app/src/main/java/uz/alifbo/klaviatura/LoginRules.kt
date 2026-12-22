@@ -7,9 +7,10 @@ import android.net.Uri
 import android.text.InputType
 
 /**
- * Maydon veb-sahifa içidami. Klaviatura sayt manzilini bilmaydi: brauzerdagi hamma sayt unga bitta
+ * Maydon noma'lum saytnikimi. Klaviatura sayt manzilini bilmaydi: brauzerdagi hamma sayt unga bitta
  * ilova bölib körinadi. Şuning uçun bunday maydonda parol saqlanmaydi va özi töldirilmaydi,
  * aks holda bir saytning paroli boşqasinikini almaştirib yuboradi yoki soxta saytga yoziladi.
+ * Moodle kabi veb asosli ilova esa bitta xizmatniki: unda parol oddiy ilovadagidek saqlanadi.
  */
 object WebField {
     /** Tizim brauzerligini aytmay qolsa ham taniladiganlar. */
@@ -22,9 +23,21 @@ object WebField {
         "com.google.android.googlequicksearchbox",
     )
 
+    /** Brauzer emas, lekin havoladagi istalgan saytni öz içida oçadiganlar. */
+    private val IN_APP_BROWSERS = listOf(
+        "org.telegram.", "org.thunderdog.challegram", "com.instagram.", "com.facebook.", "com.twitter.android",
+        "com.zhiliaoapp.musically", "com.ss.android.ugc.", "com.vkontakte.android", "com.linkedin.android",
+        "com.reddit.frontpage", "com.snapchat.android", "com.pinterest", "com.tencent.mm", "ru.ok.android",
+    )
+
     private val cache = HashMap<String, Boolean>()
 
-    /** Sahifa içidagi maydonlar özini alohida tur bilan bildiradi (ilova içida oçilgan sahifada ham). */
+    /** [wasUnknown] — şu ilovadagi oldingi holat: parol körsatilganda maydon turi vebligini aytmay qoladi. */
+    fun isUnknownSite(ctx: Context, pkg: String, inputType: Int, wasUnknown: Boolean): Boolean =
+        isBrowser(ctx, pkg) ||
+            (IN_APP_BROWSERS.any { pkg.startsWith(it) } && (wasUnknown || isWebType(inputType)))
+
+    /** Sahifa içidagi maydonlar özini alohida tur bilan bildiradi. */
     fun isWebType(inputType: Int): Boolean {
         if (inputType and InputType.TYPE_MASK_CLASS != InputType.TYPE_CLASS_TEXT) return false
         val v = inputType and InputType.TYPE_MASK_VARIATION
@@ -86,5 +99,53 @@ class SaveRequest {
     companion object {
         const val MIN = 4
         const val MAX = 200
+    }
+}
+
+/** Kiriş şakli holati: yaqinda yozilgan login va joriy maydondagi matn. Faqat xotirada turadi. */
+class LoginSession {
+    val save = SaveRequest()
+
+    /** Joriy maydonda oxirgi körilgan matn. */
+    var live: String? = null
+        private set
+    private var user: Triple<String, String, Long>? = null
+
+    fun see(text: String) {
+        live = text
+        save.see(text)
+    }
+
+    fun reset() {
+        live = null
+        save.reset()
+    }
+
+    /** Şu ilovada oxirgi 10 daqiqada yozilgan login (bölmasa boş). */
+    fun user(pkg: String, now: Long): String =
+        user?.takeIf { it.first == pkg && now - it.third < 10 * 60_000L }?.second ?: ""
+
+    /**
+     * Maydondan çiqildi: login eslab qolinadi, parol esa saqlaş söralgan bölsa qaytariladi.
+     * [fresh] — maydondan hozir öqilgan matn; ulaniş allaqaçon yangi maydonniki bölsa null.
+     */
+    fun leave(pkg: String, kind: FieldKind, fresh: String?, now: Long): String? {
+        if (kind.isPassword) {
+            if (fresh != null) save.see(fresh)
+            return save.result()
+        }
+        if (kind == FieldKind.OTHER) return null
+        val t = (fresh?.takeIf { it.isNotEmpty() } ?: live ?: return null).trim()
+        if (t.isNotEmpty() && t.length <= 100 && '\n' !in t) user = Triple(pkg, t, now)
+        return null
+    }
+
+    companion object {
+        /**
+         * Boşqa maydonga ötildimi. Veb-sahifada login va parol bitta oynada turadi: Android ular orasida
+         * «maydon tugadi» demaydi, faqat [restarting] bilan yangi turni aytadi.
+         */
+        fun moved(restarting: Boolean, oldPkg: String, newPkg: String, old: FieldKind, new: FieldKind): Boolean =
+            !restarting || oldPkg != newPkg || old != new
     }
 }

@@ -2,7 +2,7 @@
 
 Yangilik (parollar ombori):
 - Parol faqat siz qatordagi «Eslab qoliş» ni bossangiz saqlanadi. Avval har qanday yozilgan parol, xatosi ham, söralmasdan saqlanardi.
-- Brauzerda parol saqlanmaydi va özi töldirilmaydi: klaviatura saytlarni ajrata olmaydi, bir saytning paroli boşqasinikini almaştirib yuborişi mumkin edi. Avval saqlanganlari paneldan qölda tanlanadi.
+- Brauzerda parol saqlanmaydi va özi töldirilmaydi: klaviatura saytlarni ajrata olmaydi, bir saytning paroli boşqasinikini almaştirib yuborişi mumkin edi. Avval saqlanganlari paneldan qölda tanlanadi. Moodle kabi veb asosli ilovalarda parol saqlanadi.
 - Ombor oçilmay qolsa, zaxiradan tiklaş endi haqiqatan işlaydi: yangi ombor oçiladi. Avval «tiklandi» deyilardi, lekin parollar öqilmasdi.
 - Zaxira yozilgandan keyin tekşiriladi; ekran burilganda boş fayl qolmaydi.
 

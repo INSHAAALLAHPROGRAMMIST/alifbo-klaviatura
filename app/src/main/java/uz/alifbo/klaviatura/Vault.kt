@@ -143,7 +143,8 @@ enum class FieldKind {
             val multi = type and InputType.TYPE_TEXT_FLAG_MULTI_LINE != 0
             if (multi) return OTHER
             if (USER_HINTS.any { it in hint }) return USER
-            return if (v == InputType.TYPE_TEXT_VARIATION_NORMAL) SHORT_TEXT else OTHER
+            // veb-sahifadagi oddiy maydon (login ham) WEB_EDIT_TEXT bölib keladi
+            return if (v == InputType.TYPE_TEXT_VARIATION_NORMAL || v == InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT) SHORT_TEXT else OTHER
         }
     }
 }

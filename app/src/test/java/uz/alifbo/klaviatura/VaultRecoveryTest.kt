@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.UserNotAuthenticatedException
 import android.text.InputType
+import android.view.inputmethod.EditorInfo
 import androidx.test.core.app.ApplicationProvider
 import java.io.File
 import java.security.KeyStoreException
@@ -235,6 +236,53 @@ class VaultRecoveryTest {
         assertEquals("Tavsiya#1", r.result())
         r.see("abc")
         assertNull(r.result())
+    }
+
+    private fun tur(inputType: Int) = FieldKind.of(EditorInfo().also { it.inputType = inputType })
+
+    /** Moodle ilovasi: login va parol bitta veb-oynada, ular orasida «maydon tugadi» xabari kelmaydi. */
+    @Test
+    fun vebAsosliIlovadaLoginVaParolSoralibSaqlanadi() {
+        val app = "com.moodle.moodlemobile"
+        val loginTur = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT or
+            InputType.TYPE_TEXT_FLAG_AUTO_CORRECT
+        val parolTur = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
+        assertFalse(WebField.isUnknownSite(ctx, app, loginTur, false))
+        assertFalse(WebField.isUnknownSite(ctx, app, parolTur, false))
+        val a = tur(loginTur)
+        val b = tur(parolTur)
+        assertEquals(FieldKind.SHORT_TEXT, a)
+        assertEquals(FieldKind.PASSWORD, b)
+
+        val s = LoginSession()
+        s.see("talaba7")
+        assertTrue(LoginSession.moved(true, app, app, a, b))
+        assertNull(s.leave(app, a, null, 1000))
+        s.reset()
+        assertEquals("talaba7", s.user(app, 2000))
+        assertEquals("", s.user("uz.boshqa", 2000))
+
+        s.see("Maxfiy77") // harfma-harf ham, buferdan qöyilganda ham şu keladi
+        assertFalse(LoginSession.moved(true, app, app, b, b))
+        s.save.toggle()
+        assertTrue(LoginSession.moved(true, app, app, b, FieldKind.OTHER))
+        assertEquals("Maxfiy77", s.leave(app, b, null, 3000))
+        // «Eslab qoliş» bosilmasa saqlanmaydi, parol login örniga ötmaydi
+        s.reset()
+        s.see("Maxfiy77")
+        assertNull(s.leave(app, b, null, 4000))
+        assertEquals("talaba7", s.user(app, 5000))
+        assertEquals("", s.user(app, 1000 + 11 * 60_000L))
+    }
+
+    @Test
+    fun ilovaIchidagiBrauzerdaSaqlanmaydi() {
+        val veb = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
+        val oz = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        assertTrue(WebField.isUnknownSite(ctx, "org.telegram.messenger", veb, false))
+        assertTrue(WebField.isUnknownSite(ctx, "org.telegram.messenger", oz, true))
+        assertFalse(WebField.isUnknownSite(ctx, "org.telegram.messenger", oz, false))
+        assertTrue(WebField.isUnknownSite(ctx, "com.android.chrome", oz, false))
     }
 
     @Test

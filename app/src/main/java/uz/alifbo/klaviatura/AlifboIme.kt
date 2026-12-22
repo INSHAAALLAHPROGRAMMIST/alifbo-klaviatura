@@ -112,9 +112,14 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler, Tran
     private var fieldKind = FieldKind.OTHER
     private var fieldPkg = ""
     private var incognito = false
-    private var filledByVault = false
+
+    /** Maydon veb-sahifa içida: qaysi sayt ekani noma'lum, parol saqlanmaydi va özi töldirilmaydi. */
+    private var fieldWeb = false
+
+    /** Ombordan yozilgan parol: uni qayta saqlaş taklif qilinmaydi. */
+    private var filledPass: String? = null
+    private val saveRequest = SaveRequest()
     private var unlockInFlight = false
-    private var warnedNoLock = false
 
     /** Oxirgi tark etilgan qisqa matn maydoni (login bo'lishi mumkin): (ilova, matn, vaqt). Faqat xotirada. */
     private var lastUser: Triple<String, String, Long>? = null
@@ -976,25 +981,34 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler, Tran
     private fun trackField() {
         if (fieldKind == FieldKind.OTHER || fieldPkg.isEmpty() || fieldPkg == packageName) return
         val ic = currentInputConnection ?: return
-        fieldText(ic)?.let { liveText = it }
+        fieldText(ic)?.let {
+            liveText = it
+            saveRequest.see(it)
+        }
     }
 
-    /** Maydondan chiqilganda: login bo'lsa eslab turadi, parol bo'lsa (login bilan birga) shifrlab saqlaydi. */
+    /** Bu maydondagi parolni saqlaş mumkinmi. */
+    private fun canSavePassword(): Boolean = fieldKind.isPassword && !fieldWeb && !incognito && prefs.vaultAutoSave &&
+        fieldPkg.isNotEmpty() && fieldPkg != packageName
+
+    /** Şu ilovada yaqinda yozilgan login (bölmasa boş). */
+    private fun recentUser(): String =
+        lastUser?.takeIf { it.first == fieldPkg && System.currentTimeMillis() - it.third < 10 * 60_000L }?.second ?: ""
+
+    /** Maydondan chiqilganda: login bo'lsa eslab turadi, parol bo'lsa faqat söralganda shifrlab saqlaydi. */
     private fun captureCredential() {
         if (fieldKind == FieldKind.OTHER || fieldPkg.isEmpty() || fieldPkg == packageName) return
-        if (incognito || unlockInFlight || !prefs.vaultAutoSave) return
+        if (incognito || unlockInFlight || fieldWeb || !prefs.vaultAutoSave) return
         val fresh = currentInputConnection?.let { fieldText(it) }
-        val text = fresh?.takeIf { it.isNotEmpty() } ?: liveText ?: return
-        val now = System.currentTimeMillis()
         when (fieldKind) {
             FieldKind.USER, FieldKind.SHORT_TEXT -> {
-                val t = text.trim()
-                if (t.isNotEmpty() && t.length <= 100 && '\n' !in t) lastUser = Triple(fieldPkg, t, now)
+                val t = (fresh?.takeIf { it.isNotEmpty() } ?: liveText ?: return).trim()
+                if (t.isNotEmpty() && t.length <= 100 && '\n' !in t) lastUser = Triple(fieldPkg, t, System.currentTimeMillis())
             }
             FieldKind.PASSWORD, FieldKind.NEW_PASSWORD -> {
-                if (filledByVault || text.length < 4 || text.length > 200) return
-                val user = lastUser?.takeIf { it.first == fieldPkg && now - it.third < 10 * 60_000L }?.second ?: ""
-                rememberCredential(user, text)
+                if (fresh != null) saveRequest.see(fresh)
+                val pass = saveRequest.result() ?: return
+                if (pass != filledPass) rememberCredential(recentUser(), pass)
             }
             else -> {}
         }
@@ -1002,16 +1016,18 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler, Tran
 
     private fun rememberCredential(user: String, pass: String) {
         try {
-            if (Vault.isSaved(this, fieldPkg, user, pass)) return
+            if (Vault.isSaved(fieldPkg, user, pass)) {
+                Toast.makeText(this, "Bu parol allaqaçon saqlangan", Toast.LENGTH_SHORT).show()
+                return
+            }
             Vault.remember(this, Cred(Vault.newId(), fieldPkg, appLabel(fieldPkg), user, pass, System.currentTimeMillis()))
             Toast.makeText(this, "Söz parolni şifrlab eslab qoldi", Toast.LENGTH_SHORT).show()
         } catch (e: VaultCrypto.NoScreenLock) {
-            if (!warnedNoLock) {
-                warnedNoLock = true
-                Toast.makeText(this, "Parolni saqlaş uçun telefonda ekran qulfi (PIN) kerak", Toast.LENGTH_LONG).show()
-            }
+            Toast.makeText(this, "Parol saqlanmadi: avval telefonda ekran qulfini (PIN) qöying", Toast.LENGTH_LONG).show()
+        } catch (e: VaultCrypto.KeyLost) {
+            Toast.makeText(this, "Parol saqlanmadi. Parollar ombori oçilmadi (ekran qulfi öçirilganmi?). Söz sozlamalarida zaxiradan tiklang.", Toast.LENGTH_LONG).show()
         } catch (t: Throwable) {
-            // saqlanmadi — yozishga xalaqit bermaydi
+            Toast.makeText(this, "Parol saqlanmadi", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -1025,7 +1041,7 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler, Tran
                 VaultBridge.requestUnlock(this) { ok -> onUnlockResult(ok) }
             }
             Vault.Open.NO_LOCK -> Toast.makeText(this, "Parollar uçun avval telefonda ekran qulfini (PIN yoki grafik kalit) qöying", Toast.LENGTH_LONG).show()
-            Vault.Open.BROKEN -> Toast.makeText(this, "Parollar kaliti bekor bölgan (ekran qulfi öçirilganmi?). Sozlamalardan zaxiradan tiklang.", Toast.LENGTH_LONG).show()
+            Vault.Open.BROKEN -> Toast.makeText(this, "Parollar ombori oçilmadi (ekran qulfi öçirilganmi?). Söz sozlamalarida zaxiradan tiklang.", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -1041,7 +1057,13 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler, Tran
     private fun vaultState(note: String? = null): VaultState {
         val g = genPassword ?: PasswordGen.generate().also { genPassword = it }
         val all = Vault.all()
-        return VaultState(Vault.isOpen, all.filter { it.app == fieldPkg }, all.filter { it.app != fieldPkg }, g, note)
+        val mine = all.filter { it.app == fieldPkg }
+        val hint = note ?: if (fieldWeb && mine.isNotEmpty()) {
+            "Söz brauzerda qaysi sayt oçilganini bilmaydi. Parolni özingiz tanlang."
+        } else {
+            null
+        }
+        return VaultState(Vault.isOpen, mine, all.filter { it.app != fieldPkg }, g, hint)
     }
 
     private fun showVaultPanel() {
@@ -1062,7 +1084,7 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler, Tran
         // telefon yaqinda ochilgan bo'lsa, so'roqsiz ochiladi; aks holda panel "Oçiş" tugmasi bilan chiqadi
         val note = when (Vault.tryOpen(this)) {
             Vault.Open.NO_LOCK -> "Parollarni saqlaş uçun telefonda ekran qulfi (PIN yoki grafik kalit) kerak."
-            Vault.Open.BROKEN -> "Ombor kaliti bekor bölgan: Söz sozlamalaridan zaxira nusxadan tiklang."
+            Vault.Open.BROKEN -> "Parollar ombori oçilmadi (ekran qulfi öçirilganmi?). Söz sozlamalarida zaxiradan tiklang."
             else -> null
         }
         closeTranslate()
@@ -1085,10 +1107,10 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler, Tran
         typedThisSession = true
         if (fieldKind.isPassword) {
             replaceField(ic, c.pass)
-            filledByVault = true
+            filledPass = c.pass
         } else {
             if (c.user.isNotEmpty()) replaceField(ic, c.user)
-            if (c.pass.isNotEmpty()) queuedPass = Triple(fieldPkg, c.pass, System.currentTimeMillis())
+            if (c.pass.isNotEmpty() && !fieldWeb) queuedPass = Triple(fieldPkg, c.pass, System.currentTimeMillis())
             val action = (currentInputEditorInfo?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION
             if (action == EditorInfo.IME_ACTION_NEXT) ic.performEditorAction(action)
         }
@@ -1112,6 +1134,11 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler, Tran
         updateSecureFlag()
         typedThisSession = true
         if (fieldKind.isPassword) replaceField(ic, password) else ic.commitText(password, 1)
+        if (canSavePassword()) {
+            saveRequest.want(password)
+        } else {
+            Toast.makeText(this, "Söz bu parolni eslab qolmaydi: uni özingiz saqlab qöying", Toast.LENGTH_LONG).show()
+        }
         refreshSuggestions()
     }
 
@@ -1137,21 +1164,31 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler, Tran
         val list = ArrayList<StripAction>(2)
         if (Vault.isOpen) {
             val mine = Vault.forApp(fieldPkg)
-            if (mine.size == 1) {
+            if (mine.size == 1 && !fieldWeb) {
                 list.add(StripAction(ACT_FILL, StripAction.ICON_KEY, mine[0].user.ifEmpty { "Saqlangan parol" }))
-            } else if (mine.size > 1) {
+            } else if (mine.isNotEmpty()) {
                 list.add(StripAction(ACT_OPEN, StripAction.ICON_KEY, "${mine.size} ta saqlangan kiriş"))
             }
         } else if (Vault.hasEntriesFor(this, fieldPkg)) {
             list.add(StripAction(ACT_OPEN, StripAction.ICON_KEY, "Saqlangan parol"))
         }
-        if (fieldKind.isPassword && prefs.vaultSuggest) {
-            val typed = liveText ?: (if (ic != null) fieldText(ic).orEmpty() else "")
+        val typed = if (fieldKind.isPassword) liveText ?: (if (ic != null) fieldText(ic).orEmpty() else "") else ""
+        if (canSavePassword() && typed.length in SaveRequest.MIN..SaveRequest.MAX && typed != filledPass) {
+            // yozilgandan keyin birinçi örinda: qatorga ikkita tugma siğadi
+            val user = recentUser()
+            val name = when {
+                saveRequest.wanted -> "✓ Eslab qolinadi"
+                user.isEmpty() -> "Eslab qoliş"
+                else -> "Eslab qoliş: $user"
+            }
+            list.add(0, StripAction(ACT_SAVE, StripAction.ICON_KEY, name))
+        }
+        if (fieldKind.isPassword && !fieldWeb && prefs.vaultSuggest) {
             val g = genPassword
             val weak = typed.length >= 4 && typed != g && PasswordGen.strength(typed) <= 2
             if ((fieldKind == FieldKind.NEW_PASSWORD && typed.isEmpty()) || weak) {
                 val p = g ?: PasswordGen.generate().also { genPassword = it }
-                list.add(StripAction(ACT_GEN, StripAction.ICON_DICE, if (weak) "Kuçliroq: $p" else p, accent = true))
+                list.add(minOf(1, list.size), StripAction(ACT_GEN, StripAction.ICON_DICE, if (weak) "Kuçliroq: $p" else p, accent = true))
             }
         }
         return list
@@ -1159,13 +1196,13 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler, Tran
 
     private fun onStripAction(id: Int) {
         when (id) {
-            ACT_FILL -> withVault {
+            ACT_FILL, ACT_OPEN -> withVault {
                 val mine = Vault.forApp(fieldPkg)
-                if (mine.size == 1) fillCred(mine[0]) else showVaultPanel()
+                if (mine.size == 1 && !fieldWeb) fillCred(mine[0]) else showVaultPanel()
             }
-            ACT_OPEN -> withVault {
-                val mine = Vault.forApp(fieldPkg)
-                if (mine.size == 1) fillCred(mine[0]) else showVaultPanel()
+            ACT_SAVE -> {
+                saveRequest.toggle()
+                refreshSuggestions()
             }
             ACT_GEN -> genPassword?.let { onVaultUseGenerated(it) }
         }
@@ -1192,9 +1229,11 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler, Tran
         if (pkg != fieldPkg) genPassword = null
         fieldPkg = pkg
         fieldKind = if (attribute.inputType == InputType.TYPE_NULL) FieldKind.OTHER else FieldKind.of(attribute)
+        fieldWeb = WebField.isWebType(attribute.inputType) || WebField.isBrowser(this, pkg)
         incognito = attribute.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0
         if (!restarting) {
-            filledByVault = false
+            filledPass = null
+            saveRequest.reset()
             liveText = null
         }
     }
@@ -1242,11 +1281,11 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler, Tran
         val (pkg, pass, time) = queuedPass ?: return
         if (!fieldKind.isPassword) return
         queuedPass = null
-        if (pkg != fieldPkg || System.currentTimeMillis() - time > 20_000L) return
+        if (pkg != fieldPkg || fieldWeb || System.currentTimeMillis() - time > 20_000L) return
         val ic = currentInputConnection ?: return
         if (!fieldText(ic).isNullOrEmpty()) return
         ic.commitText(pass, 1)
-        filledByVault = true
+        filledPass = pass
     }
 
     private fun runPendingVault() {
@@ -1920,6 +1959,7 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler, Tran
         const val ACT_FILL = 1
         const val ACT_OPEN = 2
         const val ACT_GEN = 3
+        const val ACT_SAVE = 4
 
         /** Gap boshini aniqlash uchun kursordan oldingi shuncha belgi o'qiladi. */
         const val CAP_LOOKBACK = 80

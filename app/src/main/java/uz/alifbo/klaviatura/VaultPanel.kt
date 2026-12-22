@@ -165,7 +165,7 @@ class VaultPanel(context: Context, private val onBack: () -> Unit) : LinearLayou
         if (state.mine.isEmpty() && state.others.isEmpty()) {
             list.addView(
                 text(
-                    "Hali parol saqlanmagan.\nBiror ilovaga kirganingizda Söz parolni şifrlab eslab qoladi.",
+                    "Hali parol saqlanmagan.\nIlovaga kirayotganda parolni yozib, qatordagi «Eslab qoliş» ni bosing.",
                     14f, t.hint,
                 ).apply {
                     gravity = Gravity.CENTER

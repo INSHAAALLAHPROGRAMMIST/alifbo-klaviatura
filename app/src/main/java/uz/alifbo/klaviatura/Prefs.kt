@@ -84,7 +84,7 @@ class Prefs(private val context: Context) {
         get() = Translator.knownTarget(sp.getString("trTarget", "uz") ?: "uz")
         set(v) { sp.edit().putString("trTarget", v).apply() }
 
-    /** Kirish maydonlariga yozilgan parollarni shifrlab eslab qolish. */
+    /** Ilovalarda yozilgan parolni eslab qolişni taklif qiliş (bosilmasa saqlanmaydi). */
     var vaultAutoSave: Boolean
         get() = bool("vaultAutoSave", true)
         set(v) = putBool("vaultAutoSave", v)

@@ -1,9 +1,12 @@
 **Söz** — yangi özbek alifbosi uçun Android klaviaturasi. **Internetga ulanmaydi** (INTERNET ruxsati yöq).
 
-Yangilik (bufer maxfiyligi):
-- PIN (raqamli parol) maydonida bufer taklif qilinmaydi.
-- Qadalmagan nusxalar muddatdan keyin o'zi öçadi: sozlamalarda 1, 6, 12 yoki 24 soat, standart 24 soat. Qadalganlar qoladi.
-- 4–8 xonali kodlar (SMS tasdiq kodi) va bank karta raqamlari buferga umuman qö'şilmaydi.
+Yangilik (parollar ombori):
+- Parol faqat siz qatordagi «Eslab qoliş» ni bossangiz saqlanadi. Avval har qanday yozilgan parol, xatosi ham, söralmasdan saqlanardi.
+- Brauzerda parol saqlanmaydi va özi töldirilmaydi: klaviatura saytlarni ajrata olmaydi, bir saytning paroli boşqasinikini almaştirib yuborişi mumkin edi. Avval saqlanganlari paneldan qölda tanlanadi.
+- Ombor oçilmay qolsa, zaxiradan tiklaş endi haqiqatan işlaydi: yangi ombor oçiladi. Avval «tiklandi» deyilardi, lekin parollar öqilmasdi.
+- Zaxira yozilgandan keyin tekşiriladi; ekran burilganda boş fayl qolmaydi.
+
+**Yangilagaç:** sozlamalardan yangi zaxira nusxa oling.
 
 Testlar CI'da yaşil ötdi; bu özgarişlar telefonda hali sinalmagan. Ovoz modeli içiga qöşilgan variant ham telefonda hali sinalmagan.
 

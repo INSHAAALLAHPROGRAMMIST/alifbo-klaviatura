@@ -202,9 +202,16 @@ Parol maydonlarida bu qator öçiq; maxfiy deb belgilangan nusxa unga qöyilmayd
 
 ## Parollar ombori
 
-Kiriş maydonidan çiqilganda login (email / telefon / foydalanuvçi nomi) va parol şifrlab eslab qolinadi;
-keyingi safar qatorda 🔑 — telefon qulfi bilan tasdiqlab töldiriladi. Zaif parol yozilsa yoki yangi parol
-maydonida kuçli parol taklif qilinadi. Boş parol bilan şifrlangan zaxira nusxa olinadi.
+Ilovada parol yozilganda qatorda 🔑 «Eslab qoliş» çiqadi: bosilsa, maydondan çiqilganda login (email / telefon /
+foydalanuvçi nomi) va parol şifrlab saqlanadi, bosilmasa saqlanmaydi. Keyingi safar qatordagi 🔑 telefon qulfi
+bilan tasdiqlab töldiradi. Zaif parol yozilsa yoki yangi parol maydonida kuçli parol taklif qilinadi; taklif
+qilingani bosilsa, u ham saqlanadi. Boş parol bilan şifrlangan zaxira nusxa olinadi.
+
+**Brauzerda** (va ilova içida oçilgan veb-sahifada) parol saqlanmaydi va özi töldirilmaydi: Android klaviaturaga
+sayt manzilini aytmaydi, hamma sayt bitta ilova bölib körinadi. Avval saqlangan parolni paneldan qölda tanlaş mumkin.
+
+Ombor oçilmay qolsa (masalan, ekran qulfi olib taşlangan bölsa), «Zaxiradan tiklaş» yangi ombor oçib, zaxiradagi
+parollarni tiklaydi; eski fayl çetga olib qöyiladi.
 
 Ombor: AndroidKeyStore'dagi RSA-2048 (maxfiy kalit faqat telefon qulfi tasdiqlangandan keyin 5 daqiqa
 işlaydi) + AES-256-GCM. Qulfli paytda yangi parol oçiq kalit bilan şifrlab qöyiladi. «Bu ilovada parol

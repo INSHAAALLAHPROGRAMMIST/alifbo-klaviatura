@@ -8,7 +8,9 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Bundle
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.provider.Settings
 import android.text.InputType
@@ -50,7 +52,6 @@ class SettingsActivity : Activity() {
 
     // parollar
     private lateinit var vaultStatus: TextView
-    private var pendingExport: ByteArray? = null
 
     private var pageBg = 0
     private var cardBg = 0
@@ -423,7 +424,7 @@ class SettingsActivity : Activity() {
         val c = card("Parollar")
         vaultStatus = label("", 13f, muted)
         c.addView(vaultStatus)
-        switchRow(c, "Parollarni eslab qoliş", prefs.vaultAutoSave) { prefs.vaultAutoSave = it }
+        switchRow(c, "Parolni eslab qolişni taklif qiliş", prefs.vaultAutoSave) { prefs.vaultAutoSave = it }
         switchRow(c, "Kuçli parol taklifi", prefs.vaultSuggest) { prefs.vaultSuggest = it }
         c.addView(
             label(
@@ -467,7 +468,7 @@ class SettingsActivity : Activity() {
                 if (ok && Vault.tryOpen(this) == Vault.Open.OPEN) action()
             }
             Vault.Open.NO_LOCK -> Toast.makeText(this, "Avval telefonda ekran qulfini qöying", Toast.LENGTH_LONG).show()
-            Vault.Open.BROKEN -> Toast.makeText(this, "Ombor kaliti bekor bölgan: zaxiradan tiklang", Toast.LENGTH_LONG).show()
+            Vault.Open.BROKEN -> Toast.makeText(this, "Ombor oçilmadi: zaxiradan tiklang. Zaxira bölmasa, «Hamma parollarni öçiriş» ni bosing.", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -545,6 +546,78 @@ class SettingsActivity : Activity() {
         }
     }
 
+    /** Zaxirani yozadi va qayta öqib soliştiradi: çala fayl «saqlandi» deyilmaydi. */
+    private fun writeBackup(uri: Uri, blob: ByteArray): Boolean {
+        try {
+            contentResolver.openOutputStream(uri, "wt")!!.use { it.write(blob) }
+        } catch (t: Throwable) {
+            return false
+        }
+        val back = try {
+            contentResolver.openInputStream(uri)?.use { it.readBytes() }
+        } catch (t: Throwable) {
+            null // bulutdagi papka darhol öqitmasligi mumkin; yoziş xatosiz ötgan
+        }
+        return back == null || back.contentEquals(blob)
+    }
+
+    private fun toastLong(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
+
+    /**
+     * Zaxiradagi kirişlarni omborga qöşadi. Ombor avval oçiladi: oçilmaydigan omborga yozilgan parol
+     * hech qaçon öqilmaydi. [asked] — qulf söralgan, [fresh] — yangi ombor boşlangan: ikkinçi marta söralmaydi.
+     */
+    private fun restore(items: List<Cred>, asked: Boolean = false, fresh: Boolean = false) {
+        if (isFinishing || isDestroyed) return
+        when (Vault.tryOpen(this)) {
+            Vault.Open.OPEN -> {
+                val n = try {
+                    Vault.merge(this, items)
+                } catch (t: Throwable) {
+                    -1
+                }
+                refreshVaultCard()
+                toastLong(
+                    when (n) {
+                        -1 -> "Tiklab bölmadi: ombor yozilmadi"
+                        0 -> "Zaxiradagi ${items.size} ta kiriş omborda bor ekan, hech narsa özgarmadi"
+                        else -> "Zaxiradagi ${items.size} ta kirişdan $n tasi tiklandi"
+                    },
+                )
+            }
+            Vault.Open.NEED_AUTH -> if (asked) {
+                toastLong("Ombor oçilmadi, parollar tiklanmadi")
+            } else {
+                VaultBridge.requestUnlock(this) { ok ->
+                    if (ok) restore(items, asked = true, fresh = fresh) else toastLong("Tasdiqlanmadi, parollar tiklanmadi")
+                }
+            }
+            Vault.Open.NO_LOCK -> toastLong("Avval telefonda ekran qulfini qöying")
+            Vault.Open.BROKEN -> if (fresh) toastLong("Ombor oçilmadi, parollar tiklanmadi") else askFresh(items)
+        }
+    }
+
+    private fun askFresh(items: List<Cred>) {
+        AlertDialog.Builder(this)
+            .setTitle("Yangi ombor oçilsinmi?")
+            .setMessage(
+                "Hozirgi ombor oçilmayapti. Söz yangi ombor oçib, zaxiradagi ${items.size} ta kirişni tiklaydi. " +
+                    "Zaxira olingandan keyin saqlangan parollar qaytmasligi mumkin.",
+            )
+            .setPositiveButton("Yangi ombor") { _, _ ->
+                try {
+                    Vault.startFresh(this)
+                    restore(items, fresh = true)
+                } catch (e: VaultCrypto.NoScreenLock) {
+                    toastLong("Avval telefonda ekran qulfini qöying")
+                } catch (t: Throwable) {
+                    toastLong("Yangi ombor oçilmadi")
+                }
+            }
+            .setNegativeButton("Bekor qiliş", null)
+            .show()
+    }
+
     private fun wipeVault() {
         AlertDialog.Builder(this)
             .setTitle("Hamma parollar öçirilsinmi?")
@@ -566,13 +639,20 @@ class SettingsActivity : Activity() {
             REQ_EXPORT -> {
                 val blob = pendingExport
                 pendingExport = null
-                if (resultCode != RESULT_OK || uri == null || blob == null) return
-                try {
-                    contentResolver.openOutputStream(uri)?.use { it.write(blob) }
-                    Toast.makeText(this, "Zaxira nusxa saqlandi", Toast.LENGTH_SHORT).show()
-                } catch (t: Throwable) {
-                    Toast.makeText(this, "Zaxira yozilmadi", Toast.LENGTH_SHORT).show()
+                if (resultCode != RESULT_OK || uri == null) return
+                val ok = blob != null && writeBackup(uri, blob)
+                if (!ok) {
+                    try {
+                        DocumentsContract.deleteDocument(contentResolver, uri)
+                    } catch (t: Throwable) {
+                        // fayl qolsa ham, quyida zaxira olinmagani aytiladi
+                    }
                 }
+                Toast.makeText(
+                    this,
+                    if (ok) "Zaxira nusxa saqlandi" else "Zaxira olinmadi. Qaytadan urinib köring.",
+                    Toast.LENGTH_LONG,
+                ).show()
             }
             REQ_IMPORT -> {
                 if (resultCode != RESULT_OK || uri == null) return
@@ -587,26 +667,19 @@ class SettingsActivity : Activity() {
                 }
                 askPassphrase(confirm = false) { pass ->
                     Thread {
-                        val n = try {
-                            Vault.importBlob(applicationContext, bytes, pass)
-                        } catch (e: VaultCrypto.NoScreenLock) {
-                            -1
+                        val items = try {
+                            Vault.readBackup(bytes, pass)
                         } catch (t: Throwable) {
                             null
                         } finally {
                             pass.fill(' ')
                         }
                         runOnUiThread {
-                            Toast.makeText(
-                                this,
-                                when (n) {
-                                    null -> "Bosh parol notöğri yoki fayl buzuq"
-                                    -1 -> "Avval telefonda ekran qulfini qöying"
-                                    else -> "$n ta kiriş tiklandi"
-                                },
-                                Toast.LENGTH_LONG,
-                            ).show()
-                            refreshVaultCard()
+                            when {
+                                items == null -> toastLong("Bosh parol notöğri yoki fayl buzuq")
+                                items.isEmpty() -> toastLong("Bu zaxirada parol yöq")
+                                else -> restore(items)
+                            }
                         }
                     }.start()
                 }
@@ -915,6 +988,9 @@ class SettingsActivity : Activity() {
     }
 
     private companion object {
+        /** Şifrlangan zaxira: fayl oynasi oçiq payt ekran burilsa, oyna qayta quriladi, bu esa qoladi. */
+        private var pendingExport: ByteArray? = null
+
         const val REQ_EXPORT = 61
         const val REQ_IMPORT = 62
         const val REQ_VOICE = 63

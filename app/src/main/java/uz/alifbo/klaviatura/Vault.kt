@@ -11,12 +11,15 @@ import android.security.keystore.UserNotAuthenticatedException
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
 import java.security.KeyFactory
 import java.security.KeyPairGenerator
 import java.security.KeyStore
 import java.security.PrivateKey
 import java.security.PublicKey
 import java.security.SecureRandom
+import java.security.UnrecoverableKeyException
 import java.security.spec.MGF1ParameterSpec
 import java.security.spec.X509EncodedKeySpec
 import java.util.Base64
@@ -145,41 +148,50 @@ enum class FieldKind {
     }
 }
 
+/** Ombor kalitlari. Telefonda [AndroidVaultKeys]; testda soxta kalitlar bilan almaştiriladi. */
+interface VaultKeys {
+    fun deviceSecure(ctx: Context): Boolean
+
+    /** Asosiy kalit bormi. Kalitlar ombori öqilmasa xato beradi: «yöq» deb hisoblaş eskisini öçirib yuborardi. */
+    fun has(): Boolean
+    fun generate()
+
+    /** Kalit bekor bölgan (masalan, ekran qulfi olib taşlangan): u bilan şifrlangan narsa qayta oçilmaydi. */
+    fun dead(): Boolean
+    fun encrypt(data: ByteArray): ByteArray
+
+    /** Telefon qulfi yaqinda tasdiqlanmagan bo'lsa — [UserNotAuthenticatedException]. */
+    fun decrypt(data: ByteArray): ByteArray
+    fun mac(text: String): String
+    fun deleteMain()
+    fun deleteAll()
+}
+
 /**
- * Parollar ombori kriptografiyasi (AndroidKeyStore — telefonning himoyalangan qismi):
+ * AndroidKeyStore (telefonning himoyalangan qismi):
  * - RSA-2048 juftligi: maxfiy kalit faqat telefon qulfi (PIN / grafik kalit / barmoq izi) tasdiqlangandan
- *   keyin [VALIDITY_S] soniya ishlaydi; ochiq kalit bilan esa qulfsiz ham yangi parol shifrlab qo'yiladi.
+ *   keyin [VaultCrypto.VALIDITY_S] soniya ishlaydi; ochiq kalit bilan esa qulfsiz ham yangi parol shifrlab qo'yiladi.
  * - HMAC kaliti (qulfsiz): "bu ilovada saqlangan parol bormi" degan ko'rsatkich uchun, ilova nomini ochmasdan.
  */
-object VaultCrypto {
+object AndroidVaultKeys : VaultKeys {
     private const val KS = "AndroidKeyStore"
     private const val RSA_ALIAS = "soz_vault_rsa"
     private const val MAC_ALIAS = "soz_vault_index"
-    const val VALIDITY_S = 300
+    private const val OAEP = "RSA/ECB/OAEPWithSHA-256AndMGF1Padding"
 
     private val oaep = OAEPParameterSpec("SHA-256", "MGF1", MGF1ParameterSpec.SHA1, PSource.PSpecified.DEFAULT)
-    private val rnd = SecureRandom()
-
-    class NoScreenLock : Exception("Ekran qulfi yo'q")
 
     private fun ks(): KeyStore = KeyStore.getInstance(KS).apply { load(null) }
 
-    fun isDeviceSecure(ctx: Context): Boolean = try {
+    override fun deviceSecure(ctx: Context): Boolean = try {
         (ctx.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isDeviceSecure
     } catch (t: Throwable) {
         false
     }
 
-    fun hasKeys(): Boolean = try {
-        ks().containsAlias(RSA_ALIAS)
-    } catch (t: Throwable) {
-        false
-    }
+    override fun has(): Boolean = ks().containsAlias(RSA_ALIAS)
 
-    /** RSA juftligini tayyorlaydi (bir marta). Telefon qulfi bo'lmasa — [NoScreenLock]. */
-    fun ensureKeys(ctx: Context) {
-        if (hasKeys()) return
-        if (!isDeviceSecure(ctx)) throw NoScreenLock()
+    override fun generate() {
         val b = KeyGenParameterSpec.Builder(RSA_ALIAS, KeyProperties.PURPOSE_DECRYPT or KeyProperties.PURPOSE_ENCRYPT)
             .setKeySize(2048)
             .setDigests(KeyProperties.DIGEST_SHA256, KeyProperties.DIGEST_SHA1)
@@ -187,16 +199,34 @@ object VaultCrypto {
             .setUserAuthenticationRequired(true)
         if (Build.VERSION.SDK_INT >= 30) {
             b.setUserAuthenticationParameters(
-                VALIDITY_S,
+                VaultCrypto.VALIDITY_S,
                 KeyProperties.AUTH_BIOMETRIC_STRONG or KeyProperties.AUTH_DEVICE_CREDENTIAL,
             )
         } else {
             @Suppress("DEPRECATION")
-            b.setUserAuthenticationValidityDurationSeconds(VALIDITY_S)
+            b.setUserAuthenticationValidityDurationSeconds(VaultCrypto.VALIDITY_S)
         }
         val g = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_RSA, KS)
         g.initialize(b.build())
         g.generateKeyPair()
+    }
+
+    private fun decryptor(): Cipher {
+        val key = ks().getKey(RSA_ALIAS, null) as? PrivateKey ?: throw VaultCrypto.KeyLost()
+        return Cipher.getInstance(OAEP).apply { init(Cipher.DECRYPT_MODE, key, oaep) }
+    }
+
+    override fun dead(): Boolean = try {
+        decryptor()
+        false
+    } catch (e: KeyPermanentlyInvalidatedException) {
+        true
+    } catch (e: UnrecoverableKeyException) {
+        true
+    } catch (e: VaultCrypto.KeyLost) {
+        true
+    } catch (e: Exception) {
+        false // qulf tasdiqlanmagan yoki vaqtinçalik xato: kalit bekor degani emas
     }
 
     /** Ochiq kalit dasturiy ko'rinishda: shifrlash qulfsiz ishlaydi. */
@@ -205,18 +235,73 @@ object VaultCrypto {
         return KeyFactory.getInstance("RSA").generatePublic(X509EncodedKeySpec(pub.encoded))
     }
 
-    fun rsaEncrypt(data: ByteArray): ByteArray {
-        val c = Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding")
+    override fun encrypt(data: ByteArray): ByteArray {
+        val c = Cipher.getInstance(OAEP)
         c.init(Cipher.ENCRYPT_MODE, publicKey(), oaep)
         return c.doFinal(data)
     }
 
-    /** Telefon qulfi yaqinda tasdiqlanmagan bo'lsa — [UserNotAuthenticatedException]. */
-    fun rsaDecrypt(data: ByteArray): ByteArray {
-        val key = ks().getKey(RSA_ALIAS, null) as PrivateKey
-        val c = Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding")
-        c.init(Cipher.DECRYPT_MODE, key, oaep)
-        return c.doFinal(data)
+    override fun decrypt(data: ByteArray): ByteArray = decryptor().doFinal(data)
+
+    private fun macKey(): SecretKey {
+        val ks = ks()
+        (ks.getKey(MAC_ALIAS, null) as? SecretKey)?.let { return it }
+        val g = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_HMAC_SHA256, KS)
+        g.init(KeyGenParameterSpec.Builder(MAC_ALIAS, KeyProperties.PURPOSE_SIGN).build())
+        return g.generateKey()
+    }
+
+    override fun mac(text: String): String {
+        val m = Mac.getInstance("HmacSHA256")
+        m.init(macKey())
+        return Base64.getEncoder().encodeToString(m.doFinal(text.toByteArray(Charsets.UTF_8)))
+    }
+
+    override fun deleteMain() = ks().deleteEntry(RSA_ALIAS)
+
+    override fun deleteAll() {
+        try {
+            val ks = ks()
+            ks.deleteEntry(RSA_ALIAS)
+            ks.deleteEntry(MAC_ALIAS)
+        } catch (t: Throwable) {
+            // yo'q bo'lsa ham bo'ladi
+        }
+    }
+}
+
+/** Parollar ombori kriptografiyasi: AES-GCM, [VaultKeys] bilan o'ralgan kalitlar va zaxira fayl. */
+object VaultCrypto {
+    const val VALIDITY_S = 300
+
+    internal var keys: VaultKeys = AndroidVaultKeys
+
+    private val rnd = SecureRandom()
+
+    class NoScreenLock : Exception("Ekran qulfi yo'q")
+
+    /** Ombor kaliti yöq yoki bekor bölgan: saqlangan parollar bu kalit bilan oçilmaydi. */
+    class KeyLost : Exception("Ombor kaliti bekor bölgan")
+
+    fun isDeviceSecure(ctx: Context): Boolean = keys.deviceSecure(ctx)
+
+    /** Kalit yöq bölsa tayyorlaydi. Telefon qulfi bo'lmasa — [NoScreenLock]. */
+    fun ensureKeys(ctx: Context) {
+        if (keys.has()) return
+        if (!isDeviceSecure(ctx)) throw NoScreenLock()
+        keys.generate()
+    }
+
+    /** Qulf tasdiqlanmagani haqidagi xatomi (ba'zi telefonlarda u boşqa xato içida keladi). */
+    fun isAuthError(e: Throwable): Boolean =
+        generateSequence(e) { it.cause }.take(5).any { it is UserNotAuthenticatedException }
+
+    /** Kalit haqiqatan şifrlab, qayta oçib bera oladimi. Qulf tasdiqlanmagan bölsa, kalit soğ hisoblanadi. */
+    fun keyWorks(): Boolean = try {
+        val probe = randomBytes(32)
+        !keys.dead() && keys.decrypt(keys.encrypt(probe)).contentEquals(probe)
+    } catch (e: Exception) {
+        isAuthError(e)
     }
 
     fun randomBytes(n: Int): ByteArray = ByteArray(n).also { rnd.nextBytes(it) }
@@ -237,7 +322,7 @@ object VaultCrypto {
     /** Qulfsiz qo'shish uchun: tasodifiy AES kaliti RSA bilan o'raladi, ma'lumot AES-GCM bilan. */
     fun hybridEncrypt(plain: ByteArray): ByteArray {
         val k = randomBytes(32)
-        val wrapped = rsaEncrypt(k)
+        val wrapped = keys.encrypt(k)
         val body = aesEncrypt(k, plain)
         k.fill(0)
         return byteArrayOf((wrapped.size shr 8).toByte(), wrapped.size.toByte()) + wrapped + body
@@ -245,35 +330,11 @@ object VaultCrypto {
 
     fun hybridDecrypt(blob: ByteArray): ByteArray {
         val n = ((blob[0].toInt() and 0xFF) shl 8) or (blob[1].toInt() and 0xFF)
-        val k = rsaDecrypt(blob.copyOfRange(2, 2 + n))
+        val k = keys.decrypt(blob.copyOfRange(2, 2 + n))
         try {
             return aesDecrypt(k, blob.copyOfRange(2 + n, blob.size))
         } finally {
             k.fill(0)
-        }
-    }
-
-    private fun macKey(): SecretKey {
-        val ks = ks()
-        (ks.getKey(MAC_ALIAS, null) as? SecretKey)?.let { return it }
-        val g = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_HMAC_SHA256, KS)
-        g.init(KeyGenParameterSpec.Builder(MAC_ALIAS, KeyProperties.PURPOSE_SIGN).build())
-        return g.generateKey()
-    }
-
-    fun mac(text: String): String {
-        val m = Mac.getInstance("HmacSHA256")
-        m.init(macKey())
-        return Base64.getEncoder().encodeToString(m.doFinal(text.toByteArray(Charsets.UTF_8)))
-    }
-
-    fun deleteKeys() {
-        try {
-            val ks = ks()
-            ks.deleteEntry(RSA_ALIAS)
-            ks.deleteEntry(MAC_ALIAS)
-        } catch (t: Throwable) {
-            // yo'q bo'lsa ham bo'ladi
         }
     }
 
@@ -325,6 +386,8 @@ object Vault {
     private const val FILE = "vault.dat"
     private const val INBOX = "vault_inbox.txt"
     private const val INDEX = "vault_index.txt"
+    private const val BAD_INBOX = "vault_inbox_buzuq.txt"
+    private const val OLD = "vault_eski_"
     private const val IDLE_MS = 15 * 60 * 1000L
 
     enum class Open { OPEN, NEED_AUTH, NO_LOCK, BROKEN }
@@ -360,46 +423,52 @@ object Vault {
         return try {
             open(ctx)
             Open.OPEN
-        } catch (e: UserNotAuthenticatedException) {
-            Open.NEED_AUTH
-        } catch (e: KeyPermanentlyInvalidatedException) {
-            Open.BROKEN
         } catch (e: VaultCrypto.NoScreenLock) {
             Open.NO_LOCK
         } catch (e: Exception) {
-            if (e.cause is UserNotAuthenticatedException) Open.NEED_AUTH else Open.BROKEN
+            if (VaultCrypto.isAuthError(e)) Open.NEED_AUTH else Open.BROKEN
         }
     }
 
+    /** Asosiy kalit yöqolgan yoki bekor bölganmi. Qulf söramaydi. */
+    fun keyLost(ctx: Context): Boolean =
+        if (VaultCrypto.keys.has()) VaultCrypto.keys.dead() else File(ctx.filesDir, FILE).exists()
+
     private fun open(ctx: Context) {
+        // kalit yöqolgan bölsa yangisi jimgina tuzilmaydi: avval foydalanuvçi biladi ([startFresh])
+        if (keyLost(ctx)) throw VaultCrypto.KeyLost()
         VaultCrypto.ensureKeys(ctx)
         val f = File(ctx.filesDir, FILE)
         val d = Base64.getDecoder()
         val s: VaultStore
         val key: ByteArray
         val wrapped: String
-        var changed = false
-        if (f.exists()) {
+        val fresh = !f.exists()
+        var changed = fresh
+        if (fresh) {
+            key = VaultCrypto.randomBytes(32)
+            wrapped = Base64.getEncoder().encodeToString(VaultCrypto.keys.encrypt(key))
+            s = VaultStore()
+        } else {
             val lines = f.readLines()
             wrapped = lines[0]
-            key = VaultCrypto.rsaDecrypt(d.decode(wrapped))
-            s = if (lines.size > 1 && lines[1].isNotBlank()) {
-                VaultStore.parse(String(VaultCrypto.aesDecrypt(key, d.decode(lines[1])), Charsets.UTF_8))
-            } else {
-                VaultStore()
-            }
-        } else {
-            key = VaultCrypto.randomBytes(32)
-            wrapped = Base64.getEncoder().encodeToString(VaultCrypto.rsaEncrypt(key))
-            s = VaultStore()
-            changed = true
+            key = VaultCrypto.keys.decrypt(d.decode(wrapped))
+            // ikkinçi satr har doim yoziladi; yöq bölsa fayl buzilgan, boş ombor deb hisoblanmaydi
+            s = VaultStore.parse(String(VaultCrypto.aesDecrypt(key, d.decode(lines[1])), Charsets.UTF_8))
         }
         val inbox = File(ctx.filesDir, INBOX)
+        val bad = ArrayList<String>()
         if (inbox.exists()) {
             for (l in inbox.readLines()) {
                 if (l.isBlank()) continue
-                val c = VaultStore.parseLine(String(VaultCrypto.hybridDecrypt(d.decode(l)), Charsets.UTF_8))
-                if (c != null && s.upsert(c)) changed = true
+                // bitta buzuq satr butun omborni yopib qöymasin
+                val c = try {
+                    VaultStore.parseLine(String(VaultCrypto.hybridDecrypt(d.decode(l)), Charsets.UTF_8))
+                } catch (e: Exception) {
+                    if (VaultCrypto.isAuthError(e) || e is KeyPermanentlyInvalidatedException) throw e
+                    null
+                }
+                if (c == null) bad.add(l) else if (s.upsert(c)) changed = true
             }
         }
         store = s
@@ -407,28 +476,52 @@ object Vault {
         wrappedKey = wrapped
         lastUse = System.currentTimeMillis()
         if (changed || inbox.exists()) {
-            save(ctx)
-            inbox.delete()
+            try {
+                if (bad.isNotEmpty()) File(ctx.filesDir, BAD_INBOX).appendText(bad.joinToString("") { "$it\n" })
+                write(ctx, s, key, wrapped)
+                inbox.delete()
+            } catch (e: Exception) {
+                // yangi ombor diskka tuşmasa oçilmagan hisoblanadi; bori esa öqiladi, inbox keyingi safarga qoladi
+                if (fresh) {
+                    lock()
+                    throw e
+                }
+            }
         }
     }
 
     private fun save(ctx: Context) {
         val s = store ?: return
         val k = dataKey ?: return
-        val body = Base64.getEncoder().encodeToString(VaultCrypto.aesEncrypt(k, s.serialize().toByteArray(Charsets.UTF_8)))
-        val tmp = File(ctx.filesDir, "$FILE.tmp")
-        tmp.writeText("$wrappedKey\n$body\n")
-        tmp.renameTo(File(ctx.filesDir, FILE))
-        rebuildIndex(ctx, s)
+        val w = wrappedKey ?: return
+        try {
+            write(ctx, s, k, w)
+        } catch (e: Exception) {
+            lock() // xotiradagi röyxat diskdagidan farq qilib qolmasin
+            throw e
+        }
     }
 
-    private fun appKey(app: String) = "a:" + VaultCrypto.mac("app\u0000$app")
+    /** Avval yonidagi faylga töliq yozadi, keyin almaştiradi: yarim yozilgan ombor qolmaydi. */
+    private fun write(ctx: Context, s: VaultStore, key: ByteArray, wrapped: String) {
+        val body = Base64.getEncoder().encodeToString(VaultCrypto.aesEncrypt(key, s.serialize().toByteArray(Charsets.UTF_8)))
+        val tmp = File(ctx.filesDir, "$FILE.tmp")
+        FileOutputStream(tmp).use {
+            it.write("$wrapped\n$body\n".toByteArray(Charsets.UTF_8))
+            it.fd.sync()
+        }
+        if (!tmp.renameTo(File(ctx.filesDir, FILE))) throw IOException("Ombor yozilmadi")
+        try {
+            rebuildIndex(ctx, s)
+        } catch (e: Exception) {
+            // körsatkiç yordamçi: keyingi saqlaşda qayta yoziladi
+        }
+    }
 
-    private fun credKey(app: String, user: String, pass: String) =
-        "c:" + VaultCrypto.mac("cred\u0000$app\u0000${user.lowercase()}\u0000$pass")
+    private fun appKey(app: String) = "a:" + VaultCrypto.keys.mac("app\u0000$app")
 
     private fun rebuildIndex(ctx: Context, s: VaultStore) {
-        val lines = s.all().flatMap { listOf(appKey(it.app), credKey(it.app, it.user, it.pass)) }
+        val lines = s.all().map { appKey(it.app) }
         File(ctx.filesDir, INDEX).writeText(lines.joinToString("") { "$it\n" })
     }
 
@@ -446,12 +539,9 @@ object Vault {
         false
     }
 
-    /** Qulfsiz: aynan shu kirish saqlanganmi (takror eslab qolmaslik uchun). */
-    fun isSaved(ctx: Context, app: String, user: String, pass: String): Boolean = try {
-        credKey(app, user, pass) in indexLines(ctx)
-    } catch (t: Throwable) {
-        false
-    }
+    /** Aynan shu kirish saqlanganmi. Qulfli paytda noma'lum (false): takror yozuv oçilganda birlaşadi. */
+    fun isSaved(app: String, user: String, pass: String): Boolean =
+        forApp(app).any { it.user.equals(user, ignoreCase = true) && it.pass == pass }
 
     /** Saqlangan kirishlar soni (qulfsiz, ko'rsatkichdan). */
     fun count(ctx: Context): Int = indexLines(ctx).count { it.startsWith("a:") }
@@ -468,12 +558,15 @@ object Vault {
             lastUse = System.currentTimeMillis()
             return
         }
+        // bekor bölgan kalit bilan şifrlaş işlayveradi, lekin uni hech kim oça olmaydi
+        if (keyLost(ctx)) throw VaultCrypto.KeyLost()
         VaultCrypto.ensureKeys(ctx)
         val line = Base64.getEncoder().encodeToString(
             VaultCrypto.hybridEncrypt(VaultStore.line(c).toByteArray(Charsets.UTF_8)),
         )
-        File(ctx.filesDir, INBOX).appendText("$line\n")
-        File(ctx.filesDir, INDEX).appendText("${appKey(c.app)}\n${credKey(c.app, c.user, c.pass)}\n")
+        // boşidagi satr uzilişi: oldingi yozuv çala qolgan bölsa, yangisi unga yopişib buzilmaydi
+        File(ctx.filesDir, INBOX).appendText("\n$line\n")
+        File(ctx.filesDir, INDEX).appendText("${appKey(c.app)}\n")
     }
 
     @Synchronized
@@ -488,20 +581,44 @@ object Vault {
         return VaultCrypto.exportBlob(s.serialize(), pass)
     }
 
-    /** Zaxira fayldan tiklaydi; tiklangan yozuvlar soni yoki bosh parol noto'g'ri bo'lsa null. */
-    fun importBlob(ctx: Context, data: ByteArray, pass: CharArray): Int? {
-        val text = VaultCrypto.importBlob(data, pass) ?: return null
-        val items = VaultStore.parse(text).all()
-        for (c in items) remember(ctx, c)
-        return items.size
+    /** Zaxira fayldagi kirişlar; bosh parol noto'g'ri yoki fayl buzuq bo'lsa null. Omborga tegmaydi. */
+    fun readBackup(data: ByteArray, pass: CharArray): List<Cred>? =
+        VaultCrypto.importBlob(data, pass)?.let { VaultStore.parse(it).all() }
+
+    /** Oçiq omborga qöşadi; qöşilgan yoki yangilanganlar sonini qaytaradi. Yangiroq yozuv eskisiga almaşmaydi. */
+    @Synchronized
+    fun merge(ctx: Context, items: List<Cred>): Int {
+        val s = store ?: throw IllegalStateException("Ombor yopiq")
+        val n = items.count { s.upsert(it) }
+        if (n > 0) save(ctx)
+        lastUse = System.currentTimeMillis()
+        return n
     }
 
-    /** Hammasini o'chiradi: fayllar va kalitlar. */
+    /**
+     * Oçilmay qolgan ombor örniga yangisini boşlaydi. Eski fayllar öçirilmaydi, çetga olinadi.
+     * Kalit işlasa u qoladi (fayl buzilgan), bekor bölgan bölsa almaştiriladi.
+     */
+    @Synchronized
+    fun startFresh(ctx: Context) {
+        if (!VaultCrypto.isDeviceSecure(ctx)) throw VaultCrypto.NoScreenLock()
+        lock()
+        val works = VaultCrypto.keyWorks()
+        val stamp = System.currentTimeMillis()
+        for (n in listOf(FILE, INBOX, INDEX)) {
+            val f = File(ctx.filesDir, n)
+            if (f.exists() && !f.renameTo(File(ctx.filesDir, "$OLD$stamp-$n"))) throw IOException("Eski ombor çetga olinmadi")
+        }
+        if (!works) VaultCrypto.keys.deleteMain()
+    }
+
+    /** Hammasini o'chiradi: fayllar (çetga olingan eskilari ham) va kalitlar. */
     @Synchronized
     fun wipe(ctx: Context) {
         lock()
-        for (n in listOf(FILE, INBOX, INDEX, "$FILE.tmp")) File(ctx.filesDir, n).delete()
-        VaultCrypto.deleteKeys()
+        for (n in listOf(FILE, INBOX, INDEX, BAD_INBOX, "$FILE.tmp")) File(ctx.filesDir, n).delete()
+        ctx.filesDir.listFiles()?.filter { it.name.startsWith(OLD) }?.forEach { it.delete() }
+        VaultCrypto.keys.deleteAll()
     }
 }
 

@@ -216,6 +216,12 @@ class ScreensTest {
             save("parollar_qulfli_$name", r, screenW)
         }
         File(outDir, "parol_tmp.png").delete()
+        val saqlash = root(Themes.light, Lang.UZ, suggestions = emptyList())
+        saqlash.strip.actions = listOf(
+            StripAction(4, StripAction.ICON_KEY, "Eslab qoliş: ali@mail.uz"),
+            StripAction(3, StripAction.ICON_DICE, "Kuçliroq: Xk7#pQ2m!vR9aTe4", accent = true),
+        )
+        save("parol_saqlash_soralishi", saqlash, screenW)
     }
 
     @Test

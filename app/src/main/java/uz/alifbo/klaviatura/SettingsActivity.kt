@@ -428,8 +428,8 @@ class SettingsActivity : Activity() {
         switchRow(c, "Kuçli parol taklifi", prefs.vaultSuggest) { prefs.vaultSuggest = it }
         c.addView(
             label(
-                "Biror ilovaga kirganingizda Söz login (email, telefon raqami yoki foydalanuvçi nomi) va parolni " +
-                    "şifrlab eslab qoladi. Keyingi safar parol maydonida qatorda 🔑 çiqadi — bosilsa, telefon " +
+                "Ilovada parol yozganingizda qatorda «Eslab qoliş» çiqadi: bossangiz, Söz login va parolni şifrlab " +
+                    "saqlaydi. Brauzerda çiqmaydi: klaviatura saytni ajrata olmaydi. Keyingi safar parol maydonida qatorda 🔑 çiqadi — bosilsa, telefon " +
                     "qulfi (barmoq izi yoki PIN) bilan tasdiqlab töldirasiz. Zaif parol yozsangiz yoki yangi parol " +
                     "maydonida, qatorda kuçli parol taklif qilinadi. Parollar telefonning himoyalangan qismidagi " +
                     "kalit bilan şifrlanadi va heç qaçon internetga çiqmaydi.",

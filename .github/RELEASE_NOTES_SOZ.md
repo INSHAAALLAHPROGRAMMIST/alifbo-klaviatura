@@ -1,12 +1,13 @@
 **Söz** — yangi özbek alifbosi uçun Android klaviaturasi. **Internetga ulanmaydi** (INTERNET ruxsati yöq).
 
-Yangiliklar (parollar):
-- **Brauzerda avtotöldiriş** (Android 9 va undan yangi). Har saytning paroli alohida saqlanadi va faqat öşa saytda taklif qilinadi. Yoqiş: Söz sozlamalari → Parollar → «Brauzerdagi parollar». Chrome'ning öz sozlamalarida ham boşqa avtotöldiriş xizmatiga ruxsat beriş kerak («Autofill using another service»).
-- **Saqlangan parollar sahifasi:** parolni köriş, nusxalaş va öçiriş. Har safar barmoq izi yoki PIN söraladi, ekran rasmi olinmaydi. Zaif va takrorlangan parollar belgilanadi.
+Yangiliklar:
+- **Parollarni boşqa menejerdan köçiriş.** Yandex Brauzer yoki Chrome'dan çiqarilgan faylni Söz özi öqiydi: parolli arxiv (zip) yoki jadval (csv). Söz sozlamalari → Parollar → «Boşqa menejerdan köçiriş». Fayl faqat telefonda öqiladi, Söz'da saqlangan parollar almaştirilmaydi. Köçirib bölgaç, eksport faylini telefondan öçiring: unda hamma parolingiz bor.
+- **Saqlangan parollar röyxatida qidiruv.**
+- «Boş parol» yozuvidagi imlo tuzatildi.
 
-**Biz bilgan çeklov:** Yandex Brauzerda avtotöldiriş işlamadi. U yerda parolni klaviaturadagi 🔑 paneldan qölda tanlang.
+**Biz bilgan çeklov:** Yandex Brauzerda avtotöldiriş işlamadi. U yerda parolni klaviaturadagi 🔑 paneldan qölda tanlang. Chrome'da işlaydi.
 
-Testlar CI'da ötdi. Telefonda sinalgan (kiçik variantda): Chrome'da avtotöldiriş va saqlangan parollar sahifasi. Telefonda hali sinalmagan: buzilgan omborni zaxiradan tiklaş va şu versiyaning ovozli varianti.
+Testlar CI'da ötdi. Telefonda sinalgan (kiçik variantda): Yandex Brauzerning parolli arxividan 465 ta parol köçirildi. Telefonda hali sinalmagan: Chrome'ning csv faylidan köçiriş, zaxiradan tiklaş va şu versiyaning ovozli varianti.
 
 | Fayl | Kimga |
 |---|---|

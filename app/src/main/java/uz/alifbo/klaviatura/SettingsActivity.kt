@@ -446,7 +446,7 @@ class SettingsActivity : Activity() {
         c.addView(
             label(
                 "Diqqat: telefonda ekran qulfini butunlay öçirsangiz, Android ombor kalitini ham öçiradi. " +
-                    "Şuning uçun vaqti-vaqti bilan zaxira nusxa oling (bosh parol bilan şifrlanadi).",
+                    "Şuning uçun vaqti-vaqti bilan zaxira nusxa oling (boş parol bilan şifrlanadi).",
                 12f, muted,
             ),
             lp().apply { topMargin = dpi(6) },
@@ -518,18 +518,18 @@ class SettingsActivity : Activity() {
             isSingleLine = true
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
         }
-        val p1 = field("Bosh parol (kamida 8 belgi)")
-        val p2 = field("Bosh parolni takrorlang")
+        val p1 = field("Boş parol (kamida 8 belgi)")
+        val p2 = field("Boş parolni takrorlang")
         box.addView(p1)
         if (confirm) box.addView(p2)
         AlertDialog.Builder(this)
-            .setTitle(if (confirm) "Zaxira uçun bosh parol" else "Zaxira bosh paroli")
+            .setTitle(if (confirm) "Zaxira uçun boş parol" else "Zaxira boş paroli")
             .setMessage(if (confirm) "Bu parolni unutsangiz, zaxirani oçib bölmaydi." else null)
             .setView(box)
             .setPositiveButton("Davom etiş") { _, _ ->
                 val a = p1.text.toString()
                 if (a.length < 8) {
-                    Toast.makeText(this, "Bosh parol kamida 8 belgi bölsin", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "Boş parol kamida 8 belgi bölsin", Toast.LENGTH_SHORT).show()
                 } else if (confirm && a != p2.text.toString()) {
                     Toast.makeText(this, "Parollar mos kelmadi", Toast.LENGTH_SHORT).show()
                 } else {
@@ -877,7 +877,7 @@ class SettingsActivity : Activity() {
                         }
                         runOnUiThread {
                             when {
-                                items == null -> toastLong("Bosh parol notöğri yoki fayl buzuq")
+                                items == null -> toastLong("Boş parol notöğri yoki fayl buzuq")
                                 items.isEmpty() -> toastLong("Bu zaxirada parol yöq")
                                 else -> restore(items)
                             }

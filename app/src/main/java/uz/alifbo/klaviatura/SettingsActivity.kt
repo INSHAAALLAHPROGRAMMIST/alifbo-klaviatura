@@ -467,6 +467,7 @@ class SettingsActivity : Activity() {
         c.addView(pill("Söz'ni avtotöldirişga tanlaş") { chooseAutofill() }, lp().apply { topMargin = dpi(8) })
         c.addView(pill("Zaxira nusxa oliş") { exportVault() }, lp().apply { topMargin = dpi(18) })
         c.addView(pill("Zaxiradan tiklaş") { importVault() }, lp().apply { topMargin = dpi(8) })
+        c.addView(pill("Boşqa menejerdan köçiriş (Yandex, Chrome)") { importForeign() }, lp().apply { topMargin = dpi(8) })
         c.addView(pill("Hamma parollarni öçiriş") { wipeVault() }, lp().apply { topMargin = dpi(8) })
         refreshVaultCard()
     }
@@ -653,6 +654,166 @@ class SettingsActivity : Activity() {
             .show()
     }
 
+    private fun importForeign() {
+        AlertDialog.Builder(this)
+            .setTitle("Parollarni köçiriş")
+            .setMessage(
+                "Yandex Brauzer yoki Chrome'dan çiqarilgan faylni tanlang: parolli arxiv (zip) yoki jadval (csv). " +
+                    "Fayl faqat şu telefonda öqiladi. Söz'da allaqaçon saqlangan parollar almaştirilmaydi.",
+            )
+            .setPositiveButton("Fayl tanlaş") { _, _ ->
+                val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                try {
+                    startActivityForResult(i, REQ_FOREIGN)
+                } catch (t: Throwable) {
+                    toastLong("Fayl oynasi oçilmadi")
+                }
+            }
+            .setNegativeButton("Bekor qiliş", null)
+            .show()
+    }
+
+    /** Tanlangan fayl: arxiv qulflangan bölsa parolini söraydi, keyin jadvalni öqiydi. */
+    private fun readForeign(bytes: ByteArray) {
+        if (!LockedZip.looksLikeZip(bytes)) {
+            parseForeign { bytes }
+            return
+        }
+        val zip: LockedZip
+        val entry: LockedZip.Entry
+        try {
+            zip = LockedZip(bytes)
+            entry = PasswordImport.pick(zip)
+        } catch (e: Exception) {
+            toastLong(e.message ?: "Fayl öqilmadi")
+            return
+        }
+        if (entry.locked) askArchivePassword(zip, entry) else parseForeign { zip.read(entry, CharArray(0)) }
+    }
+
+    private fun askArchivePassword(zip: LockedZip, entry: LockedZip.Entry, wrong: Boolean = false) {
+        if (isFinishing || isDestroyed) return
+        val field = EditText(this).apply {
+            hint = "Arxiv paroli"
+            isSingleLine = true
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        val box = FrameLayout(this).apply {
+            setPadding(dpi(20), dpi(8), dpi(20), 0)
+            addView(field)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Arxiv qulflangan")
+            .setMessage(if (wrong) "Parol mos kelmadi. Qaytadan yozing." else "Eksport paytida özingiz qöygan parolni yozing.")
+            .setView(box)
+            .setPositiveButton("Oçiş") { _, _ ->
+                val pass = field.text.toString().toCharArray()
+                parseForeign({ askArchivePassword(zip, entry, wrong = true) }) {
+                    try {
+                        zip.read(entry, pass)
+                    } finally {
+                        pass.fill(' ')
+                    }
+                }
+            }
+            .setNegativeButton("Bekor qiliş", null)
+            .show()
+    }
+
+    private fun parseForeign(onWrongPassword: () -> Unit = {}, load: () -> ByteArray) {
+        Thread {
+            var table: PasswordImport.Table? = null
+            val error = try {
+                val plain = load()
+                table = PasswordImport.parse(PasswordImport.decode(plain), Vault::newId, ::appName)
+                plain.fill(0)
+                null
+            } catch (e: Exception) {
+                e
+            }
+            runOnUiThread {
+                val t = table
+                when {
+                    isFinishing || isDestroyed -> Unit
+                    error is LockedZip.WrongPassword -> onWrongPassword()
+                    error is LockedZip.Broken || error is PasswordImport.NotPasswords -> toastLong(error.message!!)
+                    t == null -> toastLong("Fayl öqilmadi")
+                    t.items.isEmpty() -> toastLong("Faylda köçiriladigan parol yöq")
+                    else -> withOpenVault { confirmForeign(t) }
+                }
+            }
+        }.start()
+    }
+
+    private fun appName(pkg: String): String? = try {
+        packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+    } catch (e: PackageManager.NameNotFoundException) {
+        null
+    }
+
+    private fun confirmForeign(t: PasswordImport.Table) {
+        val plan = PasswordImport.plan(t.items, Vault.all())
+        val lines = listOfNotNull(
+            "Köçiriladi: ${plan.fresh.size} ta",
+            "Söz'da bor: ${plan.same} ta".takeIf { plan.same > 0 },
+            "Söz'da boşqa parol bilan saqlangan: ${plan.kept} ta, Söz'dagisi qoladi".takeIf { plan.kept > 0 },
+            "Bitta login uçun ikki xil parol: ${t.clashes} ta, fayldagi oxirgisi olindi".takeIf { t.clashes > 0 },
+            "Manzili yoki paroli yöq, ötkazib yuborildi: ${t.skipped} ta".takeIf { t.skipped > 0 },
+        ).joinToString("\n")
+        val b = AlertDialog.Builder(this).setTitle("Faylda ${t.items.size} ta parol bor").setMessage(lines)
+        if (plan.fresh.isEmpty()) {
+            b.setPositiveButton("Yopiş", null)
+        } else {
+            b.setPositiveButton("Köçiriş") { _, _ -> saveForeign(plan.fresh) }.setNegativeButton("Bekor qiliş", null)
+        }
+        b.show()
+    }
+
+    private fun saveForeign(items: List<Cred>) {
+        toastLong("Köçirilmoqda…")
+        val app = applicationContext
+        // yuzlab kiriş uçun körsatkiç hisoblaş bir neça soniya oladi
+        Thread {
+            val n = try {
+                Vault.merge(app, items)
+            } catch (t: Throwable) {
+                -1
+            }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                refreshVaultCard()
+                AlertDialog.Builder(this)
+                    .setTitle(if (n < 0) "Parollar köçirilmadi" else "$n ta parol köçirildi")
+                    .setMessage(
+                        if (n < 0) {
+                            "Ombor yopilib qolgan yoki yozilmadi. Qaytadan urinib köring."
+                        } else {
+                            "Endi eksport faylini telefondan, «Yuklanganlar» va savatdan ham öçiring: unda hamma parolingiz bor." +
+                                if (autofillOn()) "" else "\n\nSaytlarda taklif qilinişi uçun «Söz'ni avtotöldirişga tanlaş» ni bosing."
+                        },
+                    )
+                    .setPositiveButton("Yaxşi", null)
+                    .show()
+            }
+        }.start()
+    }
+
+    /** Faylni xotiraga oladi; [max] dan katta yoki öqilmasa null. */
+    private fun readLimited(uri: Uri, max: Int): ByteArray? = try {
+        contentResolver.openInputStream(uri)?.use { s ->
+            val out = java.io.ByteArrayOutputStream()
+            val buf = ByteArray(16_384)
+            while (out.size() <= max) {
+                val n = s.read(buf)
+                if (n < 0) break
+                out.write(buf, 0, n)
+            }
+            out.toByteArray().takeIf { it.size <= max }
+        }
+    } catch (t: Throwable) {
+        null
+    }
+
     private fun wipeVault() {
         AlertDialog.Builder(this)
             .setTitle("Hamma parollar öçirilsinmi?")
@@ -688,6 +849,11 @@ class SettingsActivity : Activity() {
                     if (ok) "Zaxira nusxa saqlandi" else "Zaxira olinmadi. Qaytadan urinib köring.",
                     Toast.LENGTH_LONG,
                 ).show()
+            }
+            REQ_FOREIGN -> {
+                if (resultCode != RESULT_OK || uri == null) return
+                val bytes = readLimited(uri, 20 shl 20)
+                if (bytes == null) toastLong("Fayl öqilmadi yoki juda katta") else readForeign(bytes)
             }
             REQ_IMPORT -> {
                 if (resultCode != RESULT_OK || uri == null) return
@@ -1030,5 +1196,6 @@ class SettingsActivity : Activity() {
         const val REQ_IMPORT = 62
         const val REQ_VOICE = 63
         const val REQ_MIC = 64
+        const val REQ_FOREIGN = 65
     }
 }

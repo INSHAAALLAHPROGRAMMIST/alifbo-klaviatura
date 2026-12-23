@@ -220,6 +220,10 @@ Chrome'da sinalgan; Yandex Brauzerda işlamadi.
 (30 soniyadan keyin özi yaşirinadi), nusxalaş (bufer tarixiga yozilmaydi) va öçiriş mumkin; zaif va bir neça joyda
 takrorlangan parollar belgilanadi. Sahifadan ekran rasmi olinmaydi.
 
+**Boşqa menejerdan köçiriş** (sozlamalar → Parollar): Yandex Brauzer yoki Chrome'dan çiqarilgan parolli arxiv (zip) yoki
+jadval (csv) öqiladi. Arxiv telefonning xotirasida oçiladi, oçiq nusxasi diskka yozilmaydi. Söz'da özingiz saqlagan parol
+fayldagisi bilan almaştirilmaydi. Köçirgaç eksport faylini öçiring.
+
 Ombor oçilmay qolsa (masalan, ekran qulfi olib taşlangan bölsa), «Zaxiradan tiklaş» yangi ombor oçib, zaxiradagi
 parollarni tiklaydi; eski fayl çetga olib qöyiladi.
 

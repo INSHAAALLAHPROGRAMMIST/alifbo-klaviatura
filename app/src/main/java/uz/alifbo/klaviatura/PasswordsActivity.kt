@@ -12,10 +12,15 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.PersistableBundle
+import android.text.Editable
+import android.text.InputType
+import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.view.inputmethod.EditorInfo
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -28,6 +33,8 @@ import android.widget.Toast
  */
 class PasswordsActivity : Activity() {
     private lateinit var content: LinearLayout
+    private lateinit var search: EditText
+    private var limit = PAGE
     private var unlocked = false
 
     /** Hozir körsatilgan parol; bir vaqtda faqat bittasi oçiq turadi. */
@@ -57,16 +64,44 @@ class PasswordsActivity : Activity() {
         accent = if (night) 0xFF5B8CFF.toInt() else 0xFF2F6FED.toInt()
         danger = if (night) 0xFFFF7B72.toInt() else 0xFFC62F33.toInt()
 
+        // qidiruv röyxatdan taşqarida: har harfda röyxat qayta tuzilganda kursor yöqolmasin
+        search = EditText(this).apply {
+            hint = "Qidiruv: sayt, ilova yoki login"
+            textSize = 16f
+            isSingleLine = true
+            setTextColor(ink)
+            setHintTextColor(muted)
+            background = rounded(cardBg, 12f)
+            setPadding(dpi(14), dpi(12), dpi(14), dpi(12))
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            imeOptions = EditorInfo.IME_ACTION_SEARCH or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+            isSaveEnabled = false
+            visibility = View.GONE
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+                override fun afterTextChanged(s: Editable?) {
+                    limit = PAGE
+                    render()
+                }
+            })
+        }
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+        }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             setPadding(dpi(16), dpi(24), dpi(16), dpi(32))
+            addView(label("Saqlangan parollar", 24f, ink, bold = true))
+            addView(search, top(12))
+            addView(content)
             importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
             if (Build.VERSION.SDK_INT >= 30) importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
         }
         setContentView(
             ScrollView(this).apply {
                 setBackgroundColor(pageBg)
-                addView(content, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                addView(page, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             },
         )
         render()
@@ -83,6 +118,8 @@ class PasswordsActivity : Activity() {
         main.removeCallbacks(hide)
         unlocked = false
         shown = null
+        limit = PAGE
+        search.setText("")
         render()
     }
 
@@ -110,22 +147,39 @@ class PasswordsActivity : Activity() {
 
     private fun render() {
         content.removeAllViews()
-        content.addView(label("Saqlangan parollar", 24f, ink, bold = true))
         // uzoq oçiq tursa ombor özi qulflanadi: boş röyxat «parol yöq» bölib körinmasin
         if (unlocked && !Vault.isOpen) unlocked = false
         if (!unlocked) {
             shown = null
+            search.visibility = View.GONE
             content.addView(label("Parollarni köriş uçun telefon qulfi (barmoq izi yoki PIN) bilan tasdiqlang.", 14f, muted), top(8))
             content.addView(button("Oçiş", 0xFFFFFFFF.toInt(), accent) { unlock() }, top(16))
             return
         }
         val items = PasswordHealth.check(Vault.all())
+        search.visibility = if (items.size > SEARCH_FROM) View.VISIBLE else View.GONE
         if (items.isEmpty()) {
             content.addView(label("Hali parol saqlanmagan.", 14f, muted), top(8))
             return
         }
         content.addView(label(PasswordHealth.summary(items), 14f, muted), top(6))
-        for (i in items) content.addView(row(i), top(12))
+        val query = search.text.toString().trim().lowercase()
+        val match = if (query.isEmpty() || search.visibility == View.GONE) {
+            items
+        } else {
+            items.filter { query in PasswordHealth.name(it.cred).lowercase() || query in it.cred.app || query in it.cred.user.lowercase() }
+        }
+        if (match.isEmpty()) content.addView(label("Topilmadi.", 14f, muted), top(12))
+        for (i in match.take(limit)) content.addView(row(i), top(12))
+        if (match.size > limit) {
+            content.addView(
+                button("Yana ${minOf(PAGE, match.size - limit)} tasini körsatiş", accent, cardBg) {
+                    limit += PAGE
+                    render()
+                },
+                top(12),
+            )
+        }
         if (items.any { it.flagged }) {
             content.addView(
                 label(
@@ -242,5 +296,7 @@ class PasswordsActivity : Activity() {
 
     companion object {
         const val SHOW_MS = 30_000L
+        const val PAGE = 40
+        const val SEARCH_FROM = 8
     }
 }

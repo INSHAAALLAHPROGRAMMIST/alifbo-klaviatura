@@ -40,6 +40,7 @@ class VaultPanel(context: Context, private val onBack: () -> Unit) : LinearLayou
     private var theme: KbTheme = Themes.light
     private var state = VaultState(false, emptyList(), emptyList(), "")
     private var confirmDelete: String? = null
+    private var limit = PAGE
 
     private val title = TextView(context)
     private val lockAction = TextView(context)
@@ -93,7 +94,10 @@ class VaultPanel(context: Context, private val onBack: () -> Unit) : LinearLayou
     }
 
     fun setState(s: VaultState) {
-        if (s.open != state.open) confirmDelete = null
+        if (s.open != state.open) {
+            confirmDelete = null
+            limit = PAGE
+        }
         state = s
         render()
     }
@@ -176,7 +180,20 @@ class VaultPanel(context: Context, private val onBack: () -> Unit) : LinearLayou
             return
         }
         if (state.mine.isNotEmpty()) section("Şu ilova", state.mine)
-        if (state.others.isNotEmpty()) section("Boşqa ilovalar", state.others)
+        if (state.others.isNotEmpty()) section("Boşqa ilova va saytlar", state.others.take(limit))
+        if (state.others.size > limit) {
+            list.addView(
+                text("Yana ${minOf(PAGE, state.others.size - limit)} tasini körsatiş", 14f, t.accent, bold = true).apply {
+                    gravity = Gravity.CENTER
+                    setPadding(dpi(16f), dpi(12f), dpi(16f), dpi(12f))
+                    setOnClickListener {
+                        limit += PAGE
+                        render()
+                    }
+                },
+                margins(),
+            )
+        }
     }
 
     private fun section(name: String, items: List<Cred>) {
@@ -219,5 +236,9 @@ class VaultPanel(context: Context, private val onBack: () -> Unit) : LinearLayou
             )
             list.addView(row, margins())
         }
+    }
+
+    private companion object {
+        const val PAGE = 50
     }
 }

@@ -398,6 +398,9 @@ object Vault {
     private var wrappedKey: String? = null
     private var lastUse = 0L
 
+    /** Körsatkiçlar keşi: himoyalangan kalit sekin, yuzlab kiriş uçun har saqlaşda qayta hisoblanmaydi. */
+    private val macs = HashMap<String, String>()
+
     val isOpen: Boolean
         @Synchronized get() {
             if (store != null && System.currentTimeMillis() - lastUse > IDLE_MS) lock()
@@ -412,6 +415,7 @@ object Vault {
         dataKey = null
         wrappedKey = null
         store = null
+        macs.clear()
     }
 
     /** Ochishga urinadi: telefon qulfi yaqinda tasdiqlangan bo'lsa so'roqsiz ochiladi. */
@@ -456,6 +460,17 @@ object Vault {
             key = VaultCrypto.keys.decrypt(d.decode(wrapped))
             // ikkinçi satr har doim yoziladi; yöq bölsa fayl buzilgan, boş ombor deb hisoblanmaydi
             s = VaultStore.parse(String(VaultCrypto.aesDecrypt(key, d.decode(lines[1])), Charsets.UTF_8))
+            // uçinçi satr ixtiyoriy: eski versiya yozgan faylda yöq, yöqolsa qayta hisoblanadi
+            try {
+                lines.getOrNull(2)?.let { l ->
+                    for (m in String(VaultCrypto.aesDecrypt(key, d.decode(l)), Charsets.UTF_8).lines()) {
+                        val i = m.indexOf('\t')
+                        if (i > 0) macs[m.substring(i + 1)] = m.substring(0, i)
+                    }
+                }
+            } catch (e: Exception) {
+                macs.clear()
+            }
         }
         val inbox = File(ctx.filesDir, INBOX)
         val bad = ArrayList<String>()
@@ -506,9 +521,17 @@ object Vault {
     /** Avval yonidagi faylga töliq yozadi, keyin almaştiradi: yarim yozilgan ombor qolmaydi. */
     private fun write(ctx: Context, s: VaultStore, key: ByteArray, wrapped: String) {
         val body = Base64.getEncoder().encodeToString(VaultCrypto.aesEncrypt(key, s.serialize().toByteArray(Charsets.UTF_8)))
+        val index = try {
+            val apps = s.all().map { it.app }.distinct()
+            macs.keys.retainAll(apps.toSet())
+            val text = apps.joinToString("\n") { "${macs.getOrPut(it) { appKey(it) }}\t$it" }
+            Base64.getEncoder().encodeToString(VaultCrypto.aesEncrypt(key, text.toByteArray(Charsets.UTF_8)))
+        } catch (e: Exception) {
+            "" // körsatkiç yordamçi: keyingi saqlaşda qayta hisoblanadi
+        }
         val tmp = File(ctx.filesDir, "$FILE.tmp")
         FileOutputStream(tmp).use {
-            it.write("$wrapped\n$body\n".toByteArray(Charsets.UTF_8))
+            it.write("$wrapped\n$body\n$index\n".toByteArray(Charsets.UTF_8))
             it.fd.sync()
         }
         if (!tmp.renameTo(File(ctx.filesDir, FILE))) throw IOException("Ombor yozilmadi")
@@ -522,7 +545,7 @@ object Vault {
     private fun appKey(app: String) = "a:" + VaultCrypto.keys.mac("app\u0000$app")
 
     private fun rebuildIndex(ctx: Context, s: VaultStore) {
-        val lines = s.all().map { appKey(it.app) }
+        val lines = s.all().map { c -> macs.getOrPut(c.app) { appKey(c.app) } }
         File(ctx.filesDir, INDEX).writeText(lines.joinToString("") { "$it\n" })
     }
 
@@ -587,13 +610,18 @@ object Vault {
         VaultCrypto.importBlob(data, pass)?.let { VaultStore.parse(it).all() }
 
     /** Oçiq omborga qöşadi; qöşilgan yoki yangilanganlar sonini qaytaradi. Yangiroq yozuv eskisiga almaşmaydi. */
-    @Synchronized
     fun merge(ctx: Context, items: List<Cred>): Int {
-        val s = store ?: throw IllegalStateException("Ombor yopiq")
-        val n = items.count { s.upsert(it) }
-        if (n > 0) save(ctx)
-        lastUse = System.currentTimeMillis()
-        return n
+        // sekin qismi omborni band qilmay hisoblanadi: klaviatura kutib qolmasin
+        val known = synchronized(this) { macs.keys.toSet() }
+        val ready = (items.map { it.app }.toSet() - known).associateWith { appKey(it) }
+        synchronized(this) {
+            val s = store ?: throw IllegalStateException("Ombor yopiq")
+            macs.putAll(ready)
+            val n = items.count { s.upsert(it) }
+            if (n > 0) save(ctx)
+            lastUse = System.currentTimeMillis()
+            return n
+        }
     }
 
     /**

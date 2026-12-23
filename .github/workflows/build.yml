@@ -100,6 +100,29 @@ jobs:
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
 
+      # Telefonga arxivsiz yuboriladigan kiçik sinov APK'si: faqat 64-bitli, 30 MB dan kiçik
+      - name: Kichik sinov APK (arm64)
+        if: ${{ !inputs.release }}
+        env:
+          SOZ_ABI: arm64-v8a
+        run: |
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          gradle --no-daemon assembleRelease
+          mkdir -p kichik
+          APK="kichik/Soz-0.4.$GITHUB_RUN_NUMBER-arm64.apk"
+          cp app/build/outputs/apk/release/*.apk "$APK"
+          unzip -l "$APK" | grep -q 'lib/arm64-v8a/'
+          if unzip -l "$APK" | grep -q 'lib/armeabi-v7a/'; then echo "32-bitli kutubxona qolib ketdi"; exit 1; fi
+          "$BT/apksigner" verify --print-certs "$APK" | grep -E "DN|SHA-256"
+          ls -l kichik
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !inputs.release }}
+        with:
+          name: soz-arm64
+          path: kichik/*.apk
+          if-no-files-found: error
+
       # Bitta release'da ikki APK: oddiy va ovoz modeli içiga qöşilgani
       - name: Modelli APK va release
         if: ${{ inputs.release }}

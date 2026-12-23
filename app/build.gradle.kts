@@ -21,7 +21,9 @@ android {
         versionCode = run
         versionName = "0.4.$run"
         // ovozli kiritiş kutubxonasi (ONNX Runtime) uçun faqat telefon protsessorlari
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+        // SOZ_ABI berilsa (CI'dagi kiçik sinov APK'si) faqat öşa protsessor uçun
+        val abi = System.getenv("SOZ_ABI")
+        ndk { abiFilters += if (abi.isNullOrBlank()) listOf("arm64-v8a", "armeabi-v7a") else listOf(abi) }
     }
 
     // ovoz modeli zip'i (modelli APK'da) qayta siqilmaydi

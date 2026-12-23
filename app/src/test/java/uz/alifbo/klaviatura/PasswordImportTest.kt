@@ -194,7 +194,10 @@ class PasswordImportTest {
     private fun dialog(): AlertDialog? = ShadowAlertDialog.getLatestAlertDialog()
     private fun title() = dialog()?.let { shadowOf(it).title?.toString() }.orEmpty()
     private fun message() = shadowOf(dialog()).message?.toString().orEmpty()
-    private fun yes() = dialog()!!.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+    private fun yes() {
+        dialog()!!.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+    }
     private fun all(v: View): List<View> = listOf(v) + if (v is ViewGroup) (0 until v.childCount).flatMap { all(v.getChildAt(it)) } else emptyList()
 
     @Test

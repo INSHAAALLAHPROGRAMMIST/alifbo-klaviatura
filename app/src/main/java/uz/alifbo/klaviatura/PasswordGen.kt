@@ -57,6 +57,9 @@ object PasswordGen {
         }
     }
 
+    /** Qatorda «Kuçliroq» taklifi va parollar sahifasidagi ogohlantiriş uçun bitta çegara. */
+    fun isWeak(p: String): Boolean = strength(p) <= 2
+
     /** Ketma-ket 4 belgi (1234, abcd, 4321) yoki klaviatura qatori bo'lagi. */
     private fun hasRun(s: String): Boolean {
         var up = 1

@@ -426,6 +426,10 @@ class SettingsActivity : Activity() {
         val c = card("Parollar")
         vaultStatus = label("", 13f, muted)
         c.addView(vaultStatus)
+        c.addView(
+            pill("Saqlangan parollarni köriş") { startActivity(Intent(this, PasswordsActivity::class.java)) },
+            lp().apply { topMargin = dpi(8) },
+        )
         switchRow(c, "Parolni eslab qolişni taklif qiliş", prefs.vaultAutoSave) { prefs.vaultAutoSave = it }
         switchRow(c, "Kuçli parol taklifi", prefs.vaultSuggest) { prefs.vaultSuggest = it }
         c.addView(

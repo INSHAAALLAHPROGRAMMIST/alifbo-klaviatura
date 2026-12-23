@@ -1168,7 +1168,7 @@ class AlifboIme : InputMethodService(), KeyboardListener, ClipboardHandler, Tran
         }
         if (fieldKind.isPassword && !fieldWeb && prefs.vaultSuggest) {
             val g = genPassword
-            val weak = typed.length >= 4 && typed != g && PasswordGen.strength(typed) <= 2
+            val weak = typed.length >= 4 && typed != g && PasswordGen.isWeak(typed)
             if ((fieldKind == FieldKind.NEW_PASSWORD && typed.isEmpty()) || weak) {
                 val p = g ?: PasswordGen.generate().also { genPassword = it }
                 list.add(minOf(1, list.size), StripAction(ACT_GEN, StripAction.ICON_DICE, if (weak) "Kuçliroq: $p" else p, accent = true))

@@ -1,14 +1,12 @@
 **Söz** — yangi özbek alifbosi uçun Android klaviaturasi. **Internetga ulanmaydi** (INTERNET ruxsati yöq).
 
-Yangilik (parollar ombori):
-- Parol faqat siz qatordagi «Eslab qoliş» ni bossangiz saqlanadi. Avval har qanday yozilgan parol, xatosi ham, söralmasdan saqlanardi.
-- Brauzerda parol saqlanmaydi va özi töldirilmaydi: klaviatura saytlarni ajrata olmaydi, bir saytning paroli boşqasinikini almaştirib yuborişi mumkin edi. Avval saqlanganlari paneldan qölda tanlanadi. Moodle kabi veb asosli ilovalarda parol saqlanadi.
-- Ombor oçilmay qolsa, zaxiradan tiklaş endi haqiqatan işlaydi: yangi ombor oçiladi. Avval «tiklandi» deyilardi, lekin parollar öqilmasdi.
-- Zaxira yozilgandan keyin tekşiriladi; ekran burilganda boş fayl qolmaydi.
+Yangiliklar (parollar):
+- **Brauzerda avtotöldiriş** (Android 9 va undan yangi). Har saytning paroli alohida saqlanadi va faqat öşa saytda taklif qilinadi. Yoqiş: Söz sozlamalari → Parollar → «Brauzerdagi parollar». Chrome'ning öz sozlamalarida ham boşqa avtotöldiriş xizmatiga ruxsat beriş kerak («Autofill using another service»).
+- **Saqlangan parollar sahifasi:** parolni köriş, nusxalaş va öçiriş. Har safar barmoq izi yoki PIN söraladi, ekran rasmi olinmaydi. Zaif va takrorlangan parollar belgilanadi.
 
-**Yangilagaç:** sozlamalardan yangi zaxira nusxa oling.
+**Biz bilgan çeklov:** Yandex Brauzerda avtotöldiriş işlamadi. U yerda parolni klaviaturadagi 🔑 paneldan qölda tanlang.
 
-Testlar CI'da yaşil ötdi. Telefonda sinalgan: Moodle ilovasida parolni söraş va saqlaş (kiçik variantda). Telefonda hali sinalmagan: buzilgan omborni zaxiradan tiklaş va şu versiyaning ovozli varianti.
+Testlar CI'da ötdi. Telefonda sinalgan (kiçik variantda): Chrome'da avtotöldiriş va saqlangan parollar sahifasi. Telefonda hali sinalmagan: buzilgan omborni zaxiradan tiklaş va şu versiyaning ovozli varianti.
 
 | Fayl | Kimga |
 |---|---|

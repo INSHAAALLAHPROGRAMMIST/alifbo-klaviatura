@@ -214,6 +214,7 @@ qölda tanlaş mumkin. Moodle kabi veb asosli ilovalarda parol odatdagidek saqla
 **Avtotöldiriş xizmati** (sinov) şu çegarani yeçadi: sozlamalarda Söz tanlansa, Android unga brauzerdagi sayt manzilini
 beradi. Har sayt paroli alohida saqlanadi va faqat aynan öşa saytda taklif qilinadi; `https` paroli `http` sahifada
 çiqmaydi. Manzil faqat taniş, telefon bilan kelgan yoki dökondan örnatilgan brauzerdan qabul qilinadi. Android 9 dan işlaydi.
+Chrome'da sinalgan; Yandex Brauzerda işlamadi.
 
 **Saqlangan parollar** sahifasi (sozlamalar → Parollar) har safar telefon qulfi bilan oçiladi. Unda parolni köriş
 (30 soniyadan keyin özi yaşirinadi), nusxalaş (bufer tarixiga yozilmaydi) va öçiriş mumkin; zaif va bir neça joyda
